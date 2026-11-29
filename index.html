@@ -1,0 +1,2854 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232F5BFF'/%3E%3Cpath d='M9 23V9h9a5 5 0 010 10h-5' stroke='%23FFC93C' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+<title>冲奖王朝：2024</title>
+<script src="https://aisearch-task.bj.bcebos.com/static/tailwindcss-3.4.17.js"></script>
+<script src="https://aisearch-task.bj.bcebos.com/static/three-0.160.0.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);})()"></script>
+<style>
+  :root{
+    --brand:#2F5BFF;
+    --brand-rgb:47,91,255;
+    --brand-deep:#1B3AC7;
+    --gold:#FFB800;
+    --gold-rgb:255,184,0;
+    --ink:#0F1A33;
+    --ink-soft:#5A6A88;
+    --line:rgba(47,91,255,0.16);
+    --card:rgba(255,255,255,0.92);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;
+    font-family:'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei','Noto Sans SC',sans-serif;
+    color:var(--ink);background:#eef3ff;}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  input{font-family:inherit}
+  canvas{display:block}
+
+  /* ---------- 通用按钮 ---------- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    padding:9px 16px;border-radius:12px;font-size:15px;font-weight:600;line-height:1;
+    background:rgba(var(--brand-rgb),0.08);color:var(--brand);border:1px solid rgba(var(--brand-rgb),0.22);
+    transition:transform .12s cubic-bezier(.2,.8,.2,1),background .16s,box-shadow .16s;}
+  .btn:hover{background:rgba(var(--brand-rgb),0.15)}
+  .btn:active{transform:scale(.96)}
+  .btn-solid{background:linear-gradient(135deg,var(--brand),var(--brand-deep));color:#fff;border-color:transparent;
+    box-shadow:0 6px 16px rgba(var(--brand-rgb),0.32)}
+  .btn-solid:hover{background:linear-gradient(135deg,#3D68FF,#1B3AC7)}
+  .btn-gold{background:linear-gradient(135deg,#FFD24D,var(--gold));color:#5A3B00;border-color:transparent;
+    box-shadow:0 6px 16px rgba(var(--gold-rgb),0.36)}
+  .btn-danger{background:rgba(226,59,74,0.1);color:#D22A3C;border-color:rgba(226,59,74,0.28)}
+  .btn-sm{padding:6px 11px;font-size:13px;border-radius:10px}
+  .btn-block{width:100%}
+  .btn:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:none}
+
+  /* ---------- 输入框 ---------- */
+  .field{width:100%;padding:12px 14px;border-radius:12px;font-size:16px;
+    background:rgba(255,255,255,0.9);border:1.5px solid var(--line);color:var(--ink);outline:none;
+    transition:border-color .16s,box-shadow .16s;}
+  .field:focus{border-color:rgba(var(--brand-rgb),0.6);box-shadow:0 0 0 4px rgba(var(--brand-rgb),0.12)}
+  .field::placeholder{color:#9AA8C2}
+  .label{display:block;font-size:13px;font-weight:600;color:var(--ink-soft);margin:0 0 6px 2px;letter-spacing:.02em}
+
+  /* ---------- 卡牌 ---------- */
+  .card{background:var(--card);border-radius:20px;border:1px solid rgba(255,255,255,0.9);
+    box-shadow:0 18px 48px rgba(21,42,110,0.14),0 2px 6px rgba(21,42,110,0.06);backdrop-filter:blur(14px)}
+
+  /* ---------- 认证层 ---------- */
+  #auth{border:none;position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+    padding:20px;overflow-y:auto;
+    background:radial-gradient(1100px 620px at 12% -8%,#DCE6FF 0%,rgba(220,230,255,0) 62%),
+               radial-gradient(900px 560px at 92% 108%,#FFE9C2 0%,rgba(255,233,194,0) 58%),
+               linear-gradient(160deg,#F4F7FF 0%,#EAF0FF 45%,#FFF7E8 100%);}
+  #auth::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(47,91,255,0.05) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(47,91,255,0.05) 1px,transparent 1px);
+    background-size:44px 44px;mask-image:radial-gradient(circle at 50% 45%,#000 0%,transparent 78%);}
+  .auth-wrap{position:relative;width:100%;max-width:980px;display:grid;grid-template-columns:1.05fr .95fr;gap:0;overflow:hidden}
+  .auth-art{position:relative;padding:38px 34px;background:linear-gradient(155deg,#1B3AC7 0%,#2F5BFF 52%,#5B86FF 100%);
+    color:#fff;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;min-height:480px}
+  .auth-art::after{content:"";position:absolute;right:-90px;bottom:-120px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,184,0,0.85),rgba(255,184,0,0) 68%);}
+  .auth-art::before{content:"";position:absolute;left:-60px;top:-70px;width:220px;height:220px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,255,255,0.28),rgba(255,255,255,0) 70%);}
+  .auth-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;
+    background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.32);font-size:12.5px;
+    letter-spacing:.14em;font-weight:700;text-transform:uppercase}
+  .auth-title{font-family:'Songti SC','STSong','SimSun',serif;font-size:46px;font-weight:900;line-height:1.04;
+    letter-spacing:-.01em;margin:16px 0 0;text-shadow:0 4px 22px rgba(0,0,0,0.18)}
+  .auth-title em{font-style:normal;color:#FFD24D}
+  .auth-sub{margin-top:12px;font-size:14.5px;line-height:1.7;color:rgba(255,255,255,0.86);max-width:330px}
+  .auth-meta{position:relative;z-index:2;display:grid;gap:6px;font-size:12.5px;color:rgba(255,255,255,0.82)}
+  .auth-meta b{color:#FFD24D;font-family:'SF Mono','Menlo','Consolas',monospace;font-weight:700}
+  .auth-form{padding:34px 32px;background:rgba(255,255,255,0.96);display:flex;flex-direction:column;justify-content:center}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:14px;
+    background:rgba(var(--brand-rgb),0.07);border:1px solid var(--line)}
+  .seg button{padding:11px 8px;border-radius:10px;font-size:15px;font-weight:700;color:var(--ink-soft);
+    transition:background .18s,color .18s,box-shadow .18s}
+  .seg button.on{background:#fff;color:var(--brand);box-shadow:0 3px 10px rgba(21,42,110,0.13)}
+  .hint{font-size:12.5px;line-height:1.6;color:var(--ink-soft)}
+  .msg{font-size:13.5px;font-weight:600;padding:9px 12px;border-radius:10px;display:none;line-height:1.5}
+  .msg.show{display:block}
+  .msg.err{background:rgba(226,59,74,0.1);color:#C42033}
+  .msg.ok{background:rgba(34,197,94,0.12);color:#12773B}
+  .msg.info{background:rgba(var(--brand-rgb),0.09);color:var(--brand-deep)}
+  .acct-chip{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:11px;
+    background:rgba(var(--brand-rgb),0.05);border:1px dashed rgba(var(--brand-rgb),0.24);font-size:12.5px;color:var(--ink-soft)}
+  .acct-chip b{font-family:'SF Mono','Menlo','Consolas',monospace;color:var(--brand);font-weight:700}
+  .fill-btn{margin-left:auto;font-size:12px;font-weight:700;color:var(--brand);padding:3px 8px;border-radius:7px;
+    background:rgba(var(--brand-rgb),0.1)}
+
+  /* ---------- 游戏层 ---------- */
+  #game{border:none;position:fixed;inset:0;z-index:10;display:none;background:#BFE3FF}
+  #gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+  .hud{position:absolute;inset:0;pointer-events:none;z-index:12}
+  .hud > *{pointer-events:auto}
+
+  .panel{background:rgba(255,255,255,0.9);border:1px solid rgba(255,255,255,0.95);border-radius:16px;
+    box-shadow:0 10px 30px rgba(21,42,110,0.14);backdrop-filter:blur(12px)}
+
+  #meCard{position:absolute;left:14px;top:14px;padding:10px 13px 10px 10px;display:flex;align-items:center;gap:10px;max-width:min(330px,72vw)}
+  .av{width:44px;height:44px;border-radius:50%;flex:0 0 auto;object-fit:cover;background:linear-gradient(135deg,#22304F,#0F1A33);
+    border:2.5px solid #fff;box-shadow:0 3px 10px rgba(21,42,110,0.24);display:block}
+  .av-fallback{width:44px;height:44px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    font-size:18px;font-weight:800;color:#fff;background:linear-gradient(135deg,#2F5BFF,#1B3AC7);border:2.5px solid #fff}
+  #meName{font-size:16px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+  .uidline{font-family:'SF Mono','Menlo','Consolas',monospace;font-size:11.5px;color:var(--ink-soft);letter-spacing:.02em}
+  .badge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.06em;
+    background:rgba(var(--gold-rgb),0.18);color:#8A5A00;border:1px solid rgba(var(--gold-rgb),0.42)}
+  .badge.admin{background:rgba(226,59,74,0.12);color:#C42033;border-color:rgba(226,59,74,0.34)}
+
+  #topRight{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  #netPill{padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:7px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px rgba(34,197,94,0.22);flex:0 0 auto}
+  .dot.warn{background:#FFB800;box-shadow:0 0 0 3px rgba(255,184,0,0.22)}
+  .dot.off{background:#98A6C0;box-shadow:0 0 0 3px rgba(152,166,192,0.22)}
+  #topBtns{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+
+  #chatWrap{position:absolute;left:14px;bottom:14px;width:min(330px,58vw);display:flex;flex-direction:column;gap:8px}
+  #chatList{max-height:180px;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+  .chatline{font-size:13.5px;line-height:1.5;word-break:break-word}
+  .chatline b{color:var(--brand);font-weight:800}
+  .chatline.sys{color:var(--ink-soft);font-size:12.5px;font-style:italic}
+  #chatInputRow{display:flex;gap:8px}
+  #chatInput{flex:1;padding:10px 13px;font-size:14px;border-radius:12px;border:1.5px solid var(--line);
+    background:rgba(255,255,255,0.94);outline:none}
+  #chatInput:focus{border-color:rgba(var(--brand-rgb),0.55)}
+
+  /* 虚拟摇杆 */
+  #stickZone{position:absolute;left:0;bottom:0;width:44%;height:58%;display:none;z-index:14}
+  #stickBase{position:absolute;width:124px;height:124px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,255,255,0.7),rgba(255,255,255,0.28));
+    border:2px solid rgba(var(--brand-rgb),0.3);left:34px;bottom:40px;display:none;backdrop-filter:blur(6px)}
+  #stickKnob{position:absolute;width:56px;height:56px;border-radius:50%;left:34px;bottom:40px;
+    background:linear-gradient(135deg,var(--brand),var(--brand-deep));box-shadow:0 6px 18px rgba(var(--brand-rgb),0.45);display:none}
+  #jumpBtn{position:absolute;right:26px;bottom:44px;width:96px;height:96px;border-radius:50%;display:none;
+    align-items:center;justify-content:center;font-size:16px;font-weight:800;color:#fff;
+    background:linear-gradient(135deg,#FFC93C,var(--gold));box-shadow:0 8px 22px rgba(var(--gold-rgb),0.45);z-index:14}
+  #jumpBtn:active{transform:scale(.94)}
+  .touch-only{display:none}
+  body.is-touch .touch-only{display:flex}
+
+  /* 抽屉 */
+  .drawer{position:absolute;right:0;top:0;bottom:0;width:min(420px,92vw);z-index:30;transform:translateX(102%);
+    visibility:hidden;
+    transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s linear .3s;
+    display:flex;flex-direction:column;border-radius:20px 0 0 20px}
+  .drawer.open{transform:translateX(0);visibility:visible;
+    transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s linear 0s}
+  /* 抽屉滑出时收起右上角按钮组，避免被面板压住点不到 */
+  body.drawer-open #topBtns{display:none}
+  .drawer-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .drawer-title{font-size:18px;font-weight:800;flex:1}
+  .drawer-body{flex:1;overflow-y:auto;padding:16px 18px 28px;}
+  .xbtn{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    background:rgba(var(--brand-rgb),0.08);color:var(--brand);font-size:18px;font-weight:700}
+  .sect{margin-bottom:20px}
+  .sect-h{font-size:12.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--brand);
+    margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .sect-h::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(var(--brand-rgb),0.25),transparent)}
+  .row{display:flex;gap:8px;align-items:center}
+  .row + .row{margin-top:8px}
+
+  .skin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+  .skin-card{border-radius:14px;overflow:hidden;border:2px solid transparent;background:#fff;
+    box-shadow:0 3px 12px rgba(21,42,110,0.08);text-align:center;padding-bottom:8px;transition:transform .14s,border-color .14s}
+  .skin-card:active{transform:scale(.97)}
+  .skin-card.on{border-color:var(--brand);box-shadow:0 6px 18px rgba(var(--brand-rgb),0.28)}
+  .skin-card.locked{opacity:.5;filter:grayscale(.7)}
+  .skin-sw{height:56px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;
+    background:linear-gradient(180deg,#F5F8FF,#E8EFFF)}
+  .skin-sw i{display:block;width:16px;height:34px;border-radius:6px 6px 3px 3px;box-shadow:0 2px 5px rgba(0,0,0,0.2)}
+  .skin-name{font-size:12px;font-weight:700;margin-top:6px;line-height:1.3}
+
+  .acct-row{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:12px;background:#fff;
+    border:1px solid var(--line);margin-bottom:8px}
+  .acct-row .mini{width:32px;height:32px;border-radius:50%;flex:0 0 auto;object-fit:cover;background:#22304F}
+  .acct-info{flex:1;min-width:0}
+  .acct-info .nm{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .acct-info .mt{font-size:11.5px;color:var(--ink-soft);font-family:'SF Mono','Menlo','Consolas',monospace}
+  .tag{font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;letter-spacing:.04em}
+  .tag.ban{background:rgba(226,59,74,0.13);color:#C42033}
+  .tag.mute{background:rgba(255,184,0,0.18);color:#8A5A00}
+  .tag.ok{background:rgba(34,197,94,0.14);color:#12773B}
+
+  /* 提示条 */
+  #toast{position:absolute;left:50%;top:74px;transform:translate(-50%,-14px);z-index:50;
+    padding:10px 20px;border-radius:999px;font-size:14px;font-weight:700;color:#fff;
+    background:linear-gradient(135deg,var(--brand),var(--brand-deep));box-shadow:0 10px 26px rgba(var(--brand-rgb),0.4);
+    opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast.bad{background:linear-gradient(135deg,#E2564A,#C42033);box-shadow:0 10px 26px rgba(196,32,51,0.4)}
+
+  /* 气泡 */
+  .bubble{position:absolute;transform:translate(-50%,-100%);padding:8px 13px;border-radius:14px;
+    background:rgba(255,255,255,0.96);font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap;
+    box-shadow:0 6px 18px rgba(21,42,110,0.18);pointer-events:none;z-index:13;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+  .bubble::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;transform:translateX(-50%) rotate(45deg);
+    background:rgba(255,255,255,0.96)}
+
+  /* 加载 */
+  #splash{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:linear-gradient(160deg,#1B3AC7,#2F5BFF 60%,#5B86FF);color:#fff;transition:opacity .5s}
+  #splash.gone{opacity:0;pointer-events:none}
+  .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,0.25);border-top-color:#FFD24D;
+    animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #splashTitle{font-family:'Songti SC','STSong','SimSun',serif;font-size:30px;font-weight:900;letter-spacing:.02em}
+  #splashSub{font-size:13px;color:rgba(255,255,255,0.8);letter-spacing:.2em}
+
+  #errbox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70;display:none;
+    padding:22px 26px;max-width:420px;text-align:center;font-size:14px;line-height:1.7;color:#C42033;
+    background:#FFF4F5;border:1px solid rgba(226,59,74,0.3);border-radius:16px}
+
+  @media (max-width:860px){
+    .auth-wrap{grid-template-columns:1fr;max-width:470px}
+    .auth-art{min-height:auto;padding:26px 24px}
+    .auth-title{font-size:34px}
+    .auth-sub{display:none}
+    .auth-form{padding:24px 22px}
+    #chatWrap{width:min(300px,64vw)}
+    #chatList{max-height:120px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 启动遮罩 ============ -->
+<div id="splash">
+  <div class="spin"></div>
+  <div id="splashTitle">冲奖王朝：2024</div>
+  <div id="splashSub">CHONGJIANG DYNASTY</div>
+</div>
+
+<!-- ============ 登录 / 注册 ============ -->
+<div id="auth">
+  <div class="auth-wrap card">
+    <div class="auth-art">
+      <div style="position:relative;z-index:2">
+        <span class="auth-chip">2024 · 赛季启幕</span>
+        <h1 class="auth-title">冲奖王朝<br><em>2024</em></h1>
+        <p class="auth-sub">一个可以联机的火柴人广场。注册一个 UID，换好皮肤，进广场和大家一起蹦跶。</p>
+      </div>
+    </div>
+
+    <div class="auth-form">
+      <div class="seg" style="margin-bottom:18px">
+        <button id="tabLogin" class="on" aria-selected="true" role="tab">登录</button>
+        <button id="tabReg" aria-selected="false" role="tab">注册</button>
+      </div>
+
+      <!-- 登录 -->
+      <form id="loginForm" autocomplete="off">
+        <div style="margin-bottom:14px">
+          <label class="label" for="loginUid">UID</label>
+          <input id="loginUid" class="field" type="text" inputmode="numeric" placeholder="请输入你的 UID" autocomplete="off" />
+        </div>
+        <div style="margin-bottom:16px">
+          <label class="label" for="loginPass">密码</label>
+          <input id="loginPass" class="field" type="password" placeholder="请输入密码" autocomplete="off" />
+        </div>
+        <div id="loginMsg" class="msg" style="margin-bottom:12px"></div>
+        <button class="btn btn-solid btn-block" type="submit" style="padding:14px">进入广场</button>
+      </form>
+
+      <!-- 注册 -->
+      <form id="regForm" style="display:none" autocomplete="off">
+        <div style="margin-bottom:14px">
+          <label class="label" for="regName">昵称</label>
+          <input id="regName" class="field" type="text" maxlength="14" placeholder="2-14 个字符，可随时修改" autocomplete="off" />
+        </div>
+        <div style="margin-bottom:14px">
+          <label class="label" for="regPass">密码</label>
+          <input id="regPass" class="field" type="password" maxlength="32" placeholder="至少 6 位" autocomplete="off" />
+        </div>
+        <div style="margin-bottom:16px">
+          <label class="label" for="regPass2">确认密码</label>
+          <input id="regPass2" class="field" type="password" maxlength="32" placeholder="再输一次" autocomplete="off" />
+        </div>
+        <div id="regMsg" class="msg" style="margin-bottom:12px"></div>
+        <button class="btn btn-gold btn-block" type="submit" style="padding:14px">创建账号并进入</button>
+        <p class="hint" style="margin:12px 2px 0">UID 由系统自动分配。注册后默认拥有「纯黑」皮肤。</p>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 游戏 ============ -->
+<div id="game">
+  <canvas id="gl"></canvas>
+  <div id="bubbles" class="hud" style="pointer-events:none"></div>
+
+  <div class="hud">
+    <div id="meCard" class="panel">
+      <img id="meAv" class="av" alt="" style="display:none" />
+      <div id="meAvFb" class="av-fallback">?</div>
+      <div style="min-width:0">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span id="meName">访客</span>
+          <span id="meAdmin" class="badge admin" style="display:none">ADMIN</span>
+        </div>
+        <div class="uidline">UID <span id="meUid">--</span> · <span id="meSkinName">纯黑</span></div>
+      </div>
+    </div>
+
+    <div id="topRight">
+      <div id="netPill" class="panel"><span class="dot warn" id="netDot"></span><span id="netText">连接中…</span></div>
+      <div id="topBtns">
+        <button class="btn btn-sm" id="btnWardrobe">皮肤 / 资料</button>
+        <button class="btn btn-sm" id="btnAdmin" style="display:none">管理面板</button>
+        <button class="btn btn-sm" id="btnEmote">动作</button>
+        <button class="btn btn-sm btn-danger" id="btnLogout">退出</button>
+      </div>
+    </div>
+
+    <div id="chatWrap">
+      <div id="chatList" class="panel"></div>
+      <div id="chatInputRow">
+        <input id="chatInput" placeholder="说点什么，回车发送…" maxlength="80" autocomplete="off" />
+        <button class="btn" id="btnSend" style="padding:10px 14px">发送</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 触屏控件 -->
+  <div id="stickZone" class="touch-only"></div>
+  <div id="stickBase"></div>
+  <div id="stickKnob"></div>
+  <button id="jumpBtn" class="touch-only">跳跃</button>
+
+  <div id="toast"></div>
+
+  <!-- 皮肤 / 资料抽屉 -->
+  <div id="wardrobe" class="drawer panel">
+    <div class="drawer-head">
+      <div class="drawer-title">皮肤 · 资料</div>
+      <button class="xbtn" data-close="wardrobe">×</button>
+    </div>
+    <div class="drawer-body">
+      <div class="sect">
+        <div class="sect-h">角色头像</div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <img id="avPreview" class="av" alt="" style="width:72px;height:72px;display:none" />
+          <div id="avPreviewFb" class="av-fallback" style="width:72px;height:72px;font-size:26px">?</div>
+          <div style="flex:1">
+            <input id="avFile" type="file" accept="image/*" style="display:none" />
+            <button class="btn btn-sm" id="btnPickAv">选择图片上传</button>
+            <button class="btn btn-sm btn-danger" id="btnClearAv" style="margin-left:6px">清除</button>
+            <p class="hint" style="margin:8px 0 0">头像会自动压成 160×160，存在本地账号里。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="sect">
+        <div class="sect-h">修改昵称</div>
+        <div class="row">
+          <input id="nameInput" class="field" maxlength="14" placeholder="新昵称" />
+          <button class="btn btn-solid" id="btnSaveName" style="white-space:nowrap">保存</button>
+        </div>
+      </div>
+
+      <div class="sect">
+        <div class="sect-h">我的皮肤</div>
+        <div class="skin-grid" id="skinGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理面板抽屉 -->
+  <div id="admin" class="drawer panel">
+    <div class="drawer-head">
+      <div class="drawer-title">管理员控制台</div>
+      <button class="xbtn" data-close="admin">×</button>
+    </div>
+    <div class="drawer-body">
+      <div class="sect">
+        <div class="sect-h">创建账号</div>
+        <div class="row"><input id="admNewName" class="field" placeholder="新账号昵称" maxlength="14" /></div>
+        <div class="row"><input id="admNewPass" class="field" placeholder="登录密码" maxlength="32" /></div>
+        <div class="row"><button class="btn btn-solid btn-block" id="admCreate">创建该账号</button></div>
+      </div>
+
+      <div class="sect">
+        <div class="sect-h">发放皮肤</div>
+        <div class="row">
+          <select id="admSkinUid" class="field" style="flex:1"></select>
+          <select id="admSkinId" class="field" style="flex:1"></select>
+        </div>
+        <div class="row"><button class="btn btn-gold btn-block" id="admGrant">发送该皮肤</button></div>
+        <p class="hint" style="margin:8px 2px 0">即使对方尚未拥有这款皮肤，也能直接发送。</p>
+      </div>
+
+      <div class="sect">
+        <div class="sect-h">全体账号</div>
+        <div id="admList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="errbox"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* =====================================================================
+   0. 基础工具
+   ===================================================================== */
+const ADMIN_UID = 1;
+const ROOM_PARAM = (function(){
+  try {
+    const v = new URLSearchParams(location.search).get('room');
+    if(!v) return 'plaza';
+    const clean = String(v).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+    return clean || 'plaza';
+  } catch(e){ return 'plaza'; }
+})();
+const WORLD_ID  = 'cj2024-v4-' + ROOM_PARAM;
+const LS_DB     = 'cj2024.db.v2';
+const LS_SESS   = 'cj2024.session.v2';
+const MAX_LOG   = 60;
+
+window.__diag = function(){
+  try{
+    return {
+      wid: WORLD_ID,
+      pid: (Net.peer && Net.peer.id) || null,
+      destroyed: !!(Net.peer && Net.peer.destroyed),
+      mode: Net.mode, peerOpen: !!Net.peerOpen, ready: !!Net.ready,
+      hostConnOpen: !!(Net.hostConn && Net.hostConn.open),
+      conns: Net.conns ? Net.conns.size : -1,
+      attempts: connectAttempts
+    };
+  }catch(e){ return { err: String(e) }; }
+};
+
+const $  = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function safeColor(v, fb){
+  const s = String(v == null ? '' : v).trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : (fb || '#0A0A0A');
+}
+
+/* =====================================================================
+   1. 皮肤表
+   ===================================================================== */
+const SKINS = [
+  { id:'default', name:'纯黑 · 新兵',  color:'#0A0A0A', metal:0.06, rough:0.72, emis:'#000000', ei:0.0  },
+  { id:'gold',    name:'鎏金 · 荣光',  color:'#FFC93C', metal:1.0,  rough:0.18, emis:'#FF9D00', ei:0.5  },
+  { id:'silver',  name:'秘银 · 冷月',  color:'#DCE3EA', metal:1.0,  rough:0.14, emis:'#8FA9CC', ei:0.4  },
+  { id:'crimson', name:'绯红 · 怒涛',  color:'#E23B4A', metal:0.3,  rough:0.4,  emis:'#B01224', ei:0.3  },
+  { id:'azure',   name:'湛蓝 · 长空',  color:'#2F7BFF', metal:0.3,  rough:0.4,  emis:'#1D4FD8', ei:0.3  },
+  { id:'jade',    name:'苍翠 · 灵犀',  color:'#22C55E', metal:0.3,  rough:0.4,  emis:'#128C3E', ei:0.3  },
+  { id:'violet',  name:'幻紫 · 星尘',  color:'#9B4DFF', metal:0.42, rough:0.3,  emis:'#6D28D9', ei:0.45 },
+  { id:'rainbow', name:'虹彩 · 追光',  color:'#FF7AC6', metal:0.6,  rough:0.22, emis:'#00E5FF', ei:0.55, rainbow:true },
+  { id:'void',    name:'虚空 · 归零',  color:'#141122', metal:0.6,  rough:0.26, emis:'#7C3AED', ei:0.75 },
+  { id:'frost',   name:'霜白 · 极昼',  color:'#F4F8FF', metal:0.25, rough:0.3,  emis:'#9FD8FF', ei:0.35 },
+  { id:'ember',   name:'熔岩 · 赤炎',  color:'#FF6A00', metal:0.35, rough:0.34, emis:'#FF3D00', ei:0.6  }
+];
+const SKIN_MAP = {};
+SKINS.forEach(function(s){ SKIN_MAP[s.id] = s; });
+function skinOf(id){ return SKIN_MAP[id] || SKIN_MAP.default; }
+const ALL_SKIN_IDS = SKINS.map(function(s){ return s.id; });
+
+/* =====================================================================
+   2. 数据库（本地）
+   ===================================================================== */
+/* 密码不以明文保存：只存单向摘要，登录时比对摘要 */
+function hashPass(s){
+  const salt = 'cj2024::pepper::5f3a';
+  const str = salt + '|' + String(s) + '|' + salt;
+  let h1 = 0xdeadbeef >>> 0, h2 = 0x41c6ce57 >>> 0, h3 = 0x9e3779b9 >>> 0, h4 = 0x85ebca6b >>> 0;
+  for(let i = 0; i < str.length; i++){
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761) >>> 0;
+    h2 = Math.imul(h2 + c + i, 1597334677) >>> 0;
+    h3 = Math.imul(h3 ^ (c + (h1 >>> 13)), 2246822519) >>> 0;
+    h4 = Math.imul(h4 + (c << 3) + (h2 >>> 11), 3266489917) >>> 0;
+    h1 = (h1 ^ (h2 >>> 7)) >>> 0;
+    h3 = (h3 + (h4 >>> 5)) >>> 0;
+  }
+  function hx(v){ return (v >>> 0).toString(16).padStart(8, '0'); }
+  return hx(h1) + hx(h2) + hx(h3) + hx(h4);
+}
+const ROOT_PASS_HASH = '4f003f0ee0939965ed0b35bb7421db71';
+
+function defaultAccounts(){
+  const def = {};
+  def['0'] = { uid:0, name:'相思树',   pass:ROOT_PASS_HASH, avatar:'', skins:['default','gold'],
+               banned:false, muted:false, admin:false, created:Date.now() };
+  def['1'] = { uid:1, name:'Void__114', pass:ROOT_PASS_HASH, avatar:'', skins:ALL_SKIN_IDS.slice(),
+               banned:false, muted:false, admin:true,  created:Date.now() };
+  return def;
+}
+
+let DB = { accounts:{}, chat:[] };
+
+function loadDB(){
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(LS_DB) || 'null'); } catch(e){ raw = null; }
+  if(!raw || typeof raw !== 'object' || !raw.accounts || typeof raw.accounts !== 'object'){
+    raw = { accounts: defaultAccounts(), chat: [] };
+  }
+  const def = defaultAccounts();
+  Object.keys(def).forEach(function(k){
+    if(!raw.accounts[k]) raw.accounts[k] = def[k];
+    else {
+      const a = raw.accounts[k];
+      if(typeof a.uid !== 'number') a.uid = Number(k);
+      if(typeof a.name !== 'string' || !a.name) a.name = def[k].name;
+      if(typeof a.pass !== 'string' || !a.pass) a.pass = def[k].pass;
+      if(typeof a.avatar !== 'string') a.avatar = '';
+      if(!Array.isArray(a.skins)) a.skins = ['default'];
+      a.banned = !!a.banned; a.muted = !!a.muted;
+      a.admin = (Number(k) === ADMIN_UID) || !!a.admin;
+    }
+  });
+  if(!Array.isArray(raw.chat)) raw.chat = [];
+  DB = raw;
+  // 管理员账号永远拥有全部皮肤
+  DB.accounts[String(ADMIN_UID)].skins = ALL_SKIN_IDS.slice();
+  DB.accounts[String(ADMIN_UID)].admin = true;
+}
+
+function saveDB(){
+  try { localStorage.setItem(LS_DB, JSON.stringify(DB)); } catch(e){ /* 配额满则忽略 */ }
+}
+
+function nextUid(){
+  let m = -1;
+  Object.keys(DB.accounts).forEach(function(k){ const n = Number(k); if(n > m) m = n; });
+  return m + 1;
+}
+
+function acctPublic(a){
+  if(!a) return null;
+  return { uid:a.uid, name:a.name, avatar:a.avatar || '', skins:(a.skins || []).slice(),
+           banned:!!a.banned, muted:!!a.muted, admin:(a.uid === ADMIN_UID) || !!a.admin };
+}
+
+function publicAccountsMap(){
+  const out = {};
+  Object.keys(DB.accounts).forEach(function(k){ out[k] = acctPublic(DB.accounts[k]); });
+  return out;
+}
+
+function mergeAccounts(remote){
+  if(!remote) return;
+  Object.keys(remote).forEach(function(k){
+    const r = remote[k]; if(!r) return;
+    const local = DB.accounts[k];
+    if(!local){
+      DB.accounts[k] = { uid:Number(k), name:r.name || ('玩家' + k), pass:'', avatar:r.avatar || '',
+                         skins:Array.isArray(r.skins) && r.skins.length ? r.skins.slice() : ['default'],
+                         banned:!!r.banned, muted:!!r.muted, admin:!!r.admin, created:Date.now() };
+    } else {
+      local.name  = r.name || local.name;
+      local.avatar = (r.avatar != null) ? r.avatar : local.avatar;
+      if(Array.isArray(r.skins)) local.skins = r.skins.slice();
+      local.banned = !!r.banned;
+      local.muted  = !!r.muted;
+      local.admin  = !!r.admin;
+      if(!local.pass) local.pass = '';
+    }
+  });
+  DB.accounts[String(ADMIN_UID)].skins = ALL_SKIN_IDS.slice();
+  saveDB();
+}
+
+/* =====================================================================
+   3. 会话
+   ===================================================================== */
+let ME = null;              // 当前账号（对象引用，来自 DB.accounts）
+let ME_PUB = null;
+
+function setSession(uid){
+  try { localStorage.setItem(LS_SESS, JSON.stringify({ uid: uid, ts: Date.now() })); } catch(e){}
+}
+function clearSession(){ try { localStorage.removeItem(LS_SESS); } catch(e){} }
+
+function syncMe(){
+  if(!ME) return;
+  ME_PUB = acctPublic(ME);
+  $('#meName').textContent = ME.name;
+  $('#meUid').textContent  = ME.uid;
+  $('#meSkinName').textContent = skinOf(ME.skin).name;
+  if(ME.uid === ADMIN_UID) $('#meAdmin').style.display = '';
+  else $('#meAdmin').style.display = 'none';
+  $('#btnAdmin').style.display = (ME.uid === ADMIN_UID) ? '' : 'none';
+  paintAvatar($('#meAv'), $('#meAvFb'), ME);
+  paintAvatar($('#avPreview'), $('#avPreviewFb'), ME);
+  $('#nameInput').value = ME.name;
+}
+
+function paintAvatar(imgEl, fbEl, acct){
+  if(!imgEl || !fbEl) return;
+  if(acct && acct.avatar){
+    imgEl.src = acct.avatar;
+    imgEl.style.display = 'block';
+    fbEl.style.display = 'none';
+  } else {
+    imgEl.removeAttribute('src');
+    imgEl.style.display = 'none';
+    fbEl.textContent = (acct && acct.name ? acct.name.charAt(0) : '?');
+    fbEl.style.display = 'flex';
+  }
+}
+
+/* =====================================================================
+   4. 提示
+   ===================================================================== */
+let toastTimer = null;
+function toast(text, bad){
+  const el = $('#toast');
+  el.textContent = text;
+  el.className = bad ? 'show bad' : 'show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.className = ''; }, 2200);
+}
+function showMsg(sel, text, kind){
+  const el = $(sel);
+  el.className = 'msg show ' + (kind || 'info');
+  el.textContent = text;
+}
+function hideMsg(sel){ $(sel).className = 'msg'; }
+
+/* =====================================================================
+   5. 联机层（PeerJS 公共信令 + 星型拓扑）
+   ===================================================================== */
+const Net = {
+  mode: 'offline',        // 'host' | 'client' | 'offline'
+  peer: null,
+  peerOpen: false,
+  conns: new Map(),       // host: peerId -> DataConnection
+  hostConn: null,         // client
+  uidByPeer: new Map(),   // host: peerId -> uid
+  players: new Map(),     // uid -> state
+  ready: false,
+  connecting: false,
+  canHost: true
+};
+
+const NET_CALLBACKS = { onWorld:null, onChat:null, onAccounts:null, onKick:null, onStatus:null };
+
+function netStatus(text, kind){
+  $('#netText').textContent = text;
+  $('#netDot').className = 'dot' + (kind === 'on' ? '' : (kind === 'off' ? ' off' : ' warn'));
+  if(NET_CALLBACKS.onStatus) NET_CALLBACKS.onStatus(text, kind);
+}
+
+function peerAvailable(){
+  return typeof window.Peer !== 'undefined';
+}
+
+function startNet(){
+  if(Net.ready || Net.connecting) return;
+  if(!peerAvailable()){ netStatus('本地模式（信令加载中）', 'off'); retryPeerLoad(); return; }
+  if(Net.peer){ try { Net.peer.destroy(); } catch(e){} Net.peer = null; }
+  Net.peerOpen = false;
+  Net.connecting = true;
+  netStatus('正在接入广场…', 'warn');
+
+  let p;
+  try {
+    p = new window.Peer(WORLD_ID, { debug: 0 });
+  } catch(e){
+    Net.connecting = false; netStatus('本地模式', 'off'); becomeSolo(); return;
+  }
+  Net.peer = p;
+
+  let settled = false;
+
+  p.on('open', function(){
+    if(settled) return; settled = true;
+    Net.connecting = false; Net.ready = true;
+    Net.peerOpen = true;
+    Net.mode = 'host';
+    hostInit();
+  });
+
+  p.on('error', function(err){
+    const type = err && err.type;
+    if(type === 'unavailable-id'){
+      // 世界已被别人开起来 → 转为客户端
+      if(settled) return; settled = true;
+      Net.connecting = false;
+      try { p.destroy(); } catch(e){}
+      clientInit();
+      return;
+    }
+    if(type === 'peer-unavailable'){
+      // 目标主机不在线 → 稍后重试连接
+      if(Net.mode === 'client'){ scheduleReconnect(); }
+      return;
+    }
+    if(!settled && (type === 'network' || type === 'server-error' || type === 'socket-error')){
+      settled = true; Net.connecting = false;
+      netStatus('本地模式（信令不可用）', 'off');
+      becomeSolo();
+      return;
+    }
+  });
+
+  p.on('disconnected', function(){
+    if(Net.mode === 'host' || Net.mode === 'client'){
+      netStatus('连接中断，尝试重连…', 'warn');
+      try { p.reconnect(); } catch(e){}
+    }
+  });
+
+  // 兜底：8 秒还没结果就当本地
+  setTimeout(function(){
+    if(!settled && !Net.ready){
+      settled = true; Net.connecting = false;
+      netStatus('本地模式（连接超时）', 'off');
+      try { if(Net.peer) Net.peer.destroy(); } catch(e){}
+      becomeSolo();
+    }
+  }, 8000);
+}
+
+function becomeSolo(){
+  Net.mode = 'offline';
+  Net.ready = true;
+  Net.peerOpen = false;
+  Net.connecting = false;
+  if(ME_PUB) Net.players.set(ME_PUB.uid, localPlayerState());
+  if(NET_CALLBACKS.onStatus) NET_CALLBACKS.onStatus('本地模式', 'off');
+}
+
+let peerRetryCount = 0;
+function retryPeerLoad(){
+  peerRetryCount++;
+  if(peerRetryCount > 12) return;
+  setTimeout(function(){
+    if(peerAvailable()){ startNet(); } else { retryPeerLoad(); }
+  }, 700);
+}
+
+/* ---------- 主机 ---------- */
+function hostInit(){
+  Net.mode = 'host';
+  const p = Net.peer;
+  netStatus('世界主机 · 已接入', 'on');
+
+  p.on('connection', function(conn){
+    // PeerJS 的 incoming connection 可能已经处于 open 状态，open 事件未必再触发，
+    // 因此立刻登记，避免主机收得到消息却发不出去。
+    const register = function(){
+      Net.conns.set(conn.peer, conn);
+      if(!conn._seen) conn._seen = Date.now();
+      refreshOnlineText();
+    };
+    if(conn.open) register();
+    else conn.on('open', register);
+    conn.on('data', function(data){ hostHandle(conn, data); });
+    conn.on('close', function(){ hostDrop(conn.peer); });
+    conn.on('error', function(){ hostDrop(conn.peer); });
+  });
+
+  Net.players.set(ME_PUB.uid, localPlayerState());
+  broadcastAccounts();
+  hostTick();
+}
+
+function hostDrop(peerId){
+  Net.conns.delete(peerId);
+  const uid = Net.uidByPeer.get(peerId);
+  if(uid != null){
+    Net.uidByPeer.delete(peerId);
+    Net.players.delete(uid);
+    broadcast({ t:'left', uid: uid });
+    hostPushSys(DB.accounts[String(uid)] ? DB.accounts[String(uid)].name + ' 离开了广场' : '有人离开了广场');
+  }
+  refreshOnlineText();
+}
+
+function hostHandle(conn, data){
+  if(!data || typeof data !== 'object') return;
+  conn._seen = Date.now();
+  const t = data.t;
+
+  if(t === 'ping'){ try { conn.send({ t:'pong', ts: data.ts }); } catch(e){} return; }
+
+  if(t === 'hello'){
+    const acc = data.uid != null ? DB.accounts[String(data.uid)] : null;
+    if(!acc){
+      conn.send({ t:'deny', msg:'账号不存在（可能已被删除），请重新注册。' });
+      return;
+    }
+    if(acc.banned){
+      conn.send({ t:'deny', msg:'该账号已被封禁。' });
+      setTimeout(function(){ try{ conn.close(); }catch(e){} }, 300);
+      return;
+    }
+    Net.uidByPeer.set(conn.peer, acc.uid);
+    const st = localPlayerStateFor(acc);
+    st.x = (Math.random() - 0.5) * 8;
+    st.z = (Math.random() - 0.5) * 8;
+    Net.players.set(acc.uid, st);
+    conn.send({
+      t:'welcome',
+      accounts: publicAccountsMap(),
+      chat: DB.chat.slice(-MAX_LOG),
+      uid: acc.uid
+    });
+    hostPushSys(acc.name + ' 来到了广场');
+    broadcastWorld();
+    broadcastAccounts();
+    refreshOnlineText();
+    return;
+  }
+
+  const uid = Net.uidByPeer.get(conn.peer);
+
+  if(t === 'me' && uid != null){
+    const st = Net.players.get(uid);
+    if(st){
+      st.x = num(data.x); st.y = num(data.y); st.z = num(data.z);
+      st.ry = num(data.ry); st.anim = String(data.anim || 'idle');
+      st.skin = String(data.skin || st.skin);
+      const acc = DB.accounts[String(uid)];
+      if(acc){ st.name = acc.name; st.avatar = acc.avatar || ''; }
+    }
+    return;
+  }
+
+  if(t === 'chat'){
+    if(uid == null) return;
+    const acc = DB.accounts[String(uid)];
+    if(!acc) return;
+    if(acc.muted){ conn.send({ t:'sys', msg:'你已被禁言，无法发言。' }); return; }
+    const text = String(data.text || '').slice(0, 80).trim();
+    if(!text) return;
+    hostPushChat(acc, text);
+    return;
+  }
+
+  if(t === 'register'){
+    const name = String(data.name || '').slice(0, 14).trim();
+    const pass = String(data.pass || '').slice(0, 32);
+    if(!name || name.length < 2){ conn.send({ t:'regfail', msg:'昵称至少 2 个字符' }); return; }
+    if(pass.length < 8){ conn.send({ t:'regfail', msg:'密码格式不正确' }); return; }
+    let dup = false;
+    Object.keys(DB.accounts).forEach(function(k){ if(DB.accounts[k].name === name) dup = true; });
+    if(dup){ conn.send({ t:'regfail', msg:'昵称已被占用，换一个吧' }); return; }
+    const uidNew = nextUid();
+    DB.accounts[String(uidNew)] = { uid:uidNew, name:name, pass:pass, avatar:'', skins:['default'],
+                                    banned:false, muted:false, admin:false, created:Date.now() };
+    saveDB();
+    conn.send({ t:'regok', uid: uidNew, account: acctPublic(DB.accounts[String(uidNew)]) });
+    broadcastAccounts();
+    return;
+  }
+
+  if(t === 'admin'){
+    if(uid !== ADMIN_UID) { conn.send({ t:'sys', msg:'没有权限。' }); return; }
+    hostAdmin(data.cmd, data.payload || {});
+    broadcastWorld();
+    refreshOnlineText();
+    return;
+  }
+}
+
+function hostAdmin(cmd, pl){
+  if(cmd === 'grantSkin'){
+    const target = DB.accounts[String(pl.uid)];
+    if(!target) return;
+    if(!SKIN_MAP[pl.skin]) return;
+    if(target.skins.indexOf(pl.skin) < 0) target.skins.push(pl.skin);
+    if(pl.uid === ADMIN_UID) target.skins = ALL_SKIN_IDS.slice();
+    saveDB();
+    hostPushSys('管理员向 ' + target.name + ' 发放了皮肤「' + skinOf(pl.skin).name + '」');
+    broadcastAccounts();
+    return;
+  }
+  if(cmd === 'create'){
+    const name = String(pl.name || '').slice(0, 14).trim();
+    const pass = String(pl.pass || '').slice(0, 32);
+    if(!name || name.length < 2 || pass.length < 8) return;
+    let dup = false;
+    Object.keys(DB.accounts).forEach(function(k){ if(DB.accounts[k].name === name) dup = true; });
+    if(dup) return;
+    const uidNew = nextUid();
+    DB.accounts[String(uidNew)] = { uid:uidNew, name:name, pass:pass, avatar:'', skins:['default'],
+                                    banned:false, muted:false, admin:false, created:Date.now() };
+    saveDB();
+    hostPushSys('管理员创建了账号 ' + name + '（UID ' + uidNew + '）');
+    broadcastAccounts();
+    return;
+  }
+  if(cmd === 'ban' || cmd === 'unban'){
+    const target = DB.accounts[String(pl.uid)];
+    if(!target || target.uid === ADMIN_UID) return;
+    target.banned = (cmd === 'ban');
+    saveDB();
+    if(target.banned){
+      hostPushSys('管理员封禁了 ' + target.name);
+      kickUid(target.uid, '你已被管理员封禁。');
+    } else {
+      hostPushSys('管理员解封了 ' + target.name);
+    }
+    broadcastAccounts();
+    return;
+  }
+  if(cmd === 'mute' || cmd === 'unmute'){
+    const target = DB.accounts[String(pl.uid)];
+    if(!target || target.uid === ADMIN_UID) return;
+    target.muted = (cmd === 'mute');
+    saveDB();
+    hostPushSys('管理员' + (target.muted ? '禁言了 ' : '解除了 ') + target.name + ' 的发言权限');
+    broadcastAccounts();
+    return;
+  }
+  if(cmd === 'delete'){
+    const target = DB.accounts[String(pl.uid)];
+    if(!target || target.uid === ADMIN_UID) return;
+    if(target.uid === 0) return;
+    delete DB.accounts[String(pl.uid)];
+    saveDB();
+    kickUid(pl.uid, '你的账号已被删除。');
+    hostPushSys('管理员删除了账号 ' + target.name);
+    broadcastAccounts();
+    return;
+  }
+}
+
+function kickUid(uid, msg){
+  Net.players.delete(uid);
+  Net.conns.forEach(function(conn, peerId){
+    if(Net.uidByPeer.get(peerId) === uid){
+      try { conn.send({ t:'kick', msg: msg }); } catch(e){}
+      setTimeout(function(){ try{ conn.close(); }catch(e){} }, 400);
+      Net.uidByPeer.delete(peerId);
+    }
+  });
+  broadcastWorld();
+}
+
+function hostPushChat(acc, text){
+  const item = { uid:acc.uid, name:acc.name, text:text, ts:Date.now() };
+  DB.chat.push(item);
+  if(DB.chat.length > MAX_LOG) DB.chat = DB.chat.slice(-MAX_LOG);
+  saveDB();
+  broadcast({ t:'chat', item:item });
+  if(NET_CALLBACKS.onChat) NET_CALLBACKS.onChat(item);
+}
+function hostPushSys(text){
+  if(Net.mode !== 'host') return;
+  broadcast({ t:'sys', msg:text });
+  if(NET_CALLBACKS.onChat) NET_CALLBACKS.onChat({ sys:true, text:text, ts:Date.now() });
+}
+
+function broadcast(msg, exceptPeer){
+  Net.conns.forEach(function(conn, peerId){
+    if(exceptPeer && peerId === exceptPeer) return;
+    if(!conn || !conn.open) return;
+    try { conn.send(msg); } catch(e){}
+  });
+}
+function broadcastAccounts(){ broadcast({ t:'accounts', accounts: publicAccountsMap() }); }
+
+let hostTimer = null;
+let hostSweep = 0;
+function hostTick(){
+  clearInterval(hostTimer);
+  hostTimer = setInterval(function(){
+    if(Net.mode !== 'host') return;
+    broadcastWorld();
+    refreshOnlineText();
+    // 每 ~5 秒清理一次失联的客户端（对端进程消失时 close 事件往往不触发）
+    if(++hostSweep >= 55){
+      hostSweep = 0;
+      const now = Date.now();
+      Net.conns.forEach(function(c, pid){
+        if(c._seen && now - c._seen > 15000){
+          hostDrop(pid);
+          try { c.close(); } catch(e){}
+        }
+      });
+    }
+  }, 90);
+}
+
+function broadcastWorld(){
+  if(Net.mode !== 'host') return;
+  const arr = [];
+  Net.players.forEach(function(p){ arr.push(p); });
+  broadcast({ t:'world', players: arr });
+  if(NET_CALLBACKS.onWorld) NET_CALLBACKS.onWorld(arr);
+}
+
+/* ---------- 客户端 ---------- */
+let connectAttempts = 0;
+let connectTimer = null;
+let hostPingTimer = null;
+let lastHostSeen = 0;
+const HOST_SILENT_LIMIT = 12000;
+
+function clientInit(){
+  Net.mode = 'client';
+  netStatus('正在寻找世界主机…', 'warn');
+  if(!peerAvailable()){ becomeSolo(); return; }
+
+  if(Net.peer){ try { Net.peer.destroy(); } catch(e){} Net.peer = null; }
+  Net.peerOpen = false;
+  Net.hostConn = null;
+  connectAttempts = 0;
+  if(hostPingTimer){ clearInterval(hostPingTimer); hostPingTimer = null; }
+
+  let p;
+  try { p = new window.Peer({ debug: 0 }); }
+  catch(e){ becomeSolo(); return; }
+  Net.peer = p;
+
+  p.on('open', function(){
+    Net.peerOpen = true;
+    connectAttempts = 0;
+    tryConnectHost();
+  });
+  p.on('error', function(err){
+    const t = err && err.type;
+    if(t === 'peer-unavailable'){ scheduleReconnect(); }
+    else if(t === 'network' || t === 'server-error' || t === 'socket-error'){
+      netStatus('信令连接异常，重试中…', 'warn');
+      scheduleReconnect();
+    }
+  });
+  p.on('disconnected', function(){ try { p.reconnect(); } catch(e){} });
+}
+
+function tryConnectHost(){
+  if(!Net.peer || !Net.peerOpen) return;
+  if(Net.hostConn && Net.hostConn.open) return;
+  connectAttempts++;
+  if(connectAttempts > 1){
+    netStatus('正在寻找世界主机…（第 ' + connectAttempts + ' 次）', 'warn');
+  }
+
+  let conn;
+  try { conn = Net.peer.connect(WORLD_ID, { reliable: true }); }
+  catch(e){ scheduleReconnect(); return; }
+  Net.hostConn = conn;
+  let opened = false;
+
+  const to = setTimeout(function(){
+    if(!opened){ try { conn.close(); } catch(e){} scheduleReconnect(); }
+  }, 7000);
+
+  conn.on('open', function(){
+    opened = true;
+    clearTimeout(to);
+    connectAttempts = 0;
+    Net.ready = true;
+    lastHostSeen = Date.now();
+    try { conn.send({ t:'hello', uid: ME.uid }); } catch(e){}
+    // 心跳：既维持连接，也在主机进程静默消失（close 事件不触发）时判定掉线
+    if(hostPingTimer){ clearInterval(hostPingTimer); }
+    hostPingTimer = setInterval(function(){
+      if(!conn || !conn.open){ return; }
+      try { conn.send({ t:'ping', ts: Date.now() }); } catch(e){}
+      if(Date.now() - lastHostSeen > HOST_SILENT_LIMIT){
+        clearInterval(hostPingTimer); hostPingTimer = null;
+        try { conn.close(); } catch(e){}
+        onHostLost();
+      }
+    }, 3000);
+  });
+  conn.on('data', function(d){ lastHostSeen = Date.now(); clientHandle(d); });
+  conn.on('close', function(){ if(opened) onHostLost(); });
+  conn.on('error', function(){ if(!opened){ clearTimeout(to); scheduleReconnect(); } });
+}
+
+function scheduleReconnect(){
+  if(connectTimer) return;
+  netStatus('正在寻找世界主机…', 'warn');
+  const delay = Math.min(7000, 1200 + connectAttempts * 700);
+  connectTimer = setTimeout(function(){
+    connectTimer = null;
+    let alive = false;
+    try { alive = !!(Net.peer && Net.peerOpen && !Net.peer.destroyed); } catch(e){ alive = false; }
+    if(!alive){ clientInit(); return; }
+    if(connectAttempts >= 6){
+      // 反复连不上，改为自己开世界当主机
+      connectAttempts = 0;
+      try { Net.peer.destroy(); } catch(e){}
+      Net.peer = null; Net.peerOpen = false; Net.ready = false;
+      Net.connecting = false; Net.mode = 'offline'; Net.hostConn = null;
+      startNet();
+      return;
+    }
+    tryConnectHost();
+  }, delay);
+}
+
+function onHostLost(){
+  netStatus('主机已离线，正在重连…', 'warn');
+  if(hostPingTimer){ clearInterval(hostPingTimer); hostPingTimer = null; }
+  Net.players.clear();
+  if(ME_PUB) Net.players.set(ME_PUB.uid, localPlayerState());
+  if(NET_CALLBACKS.onWorld) NET_CALLBACKS.onWorld(Array.from(Net.players.values()));
+  Net.ready = false;
+  Net.hostConn = null;
+  Net.conns.clear();
+  // 主机明确掉线 → 跳过前期试探，尽快抢占世界
+  connectAttempts = 4;
+  scheduleReconnect();
+}
+
+function clientHandle(d){
+  if(!d || typeof d !== 'object') return;
+  if(d.t === 'welcome'){
+    mergeAccounts(d.accounts);
+    refreshAllAccountUI();
+    (d.chat || []).forEach(function(it){
+      if(NET_CALLBACKS.onChat) NET_CALLBACKS.onChat({ uid:it.uid, name:it.name, text:it.text, ts:it.ts });
+    });
+    netStatus('已接入广场', 'on');
+    Net.ready = true;
+    return;
+  }
+  if(d.t === 'deny'){
+    toast(d.msg || '无法进入广场', true);
+    doLogout(d.msg || '无法进入广场');
+    return;
+  }
+  if(d.t === 'kick'){
+    doLogout(d.msg || '你已被移出广场');
+    return;
+  }
+  if(d.t === 'accounts'){
+    mergeAccounts(d.accounts);
+    refreshAllAccountUI();
+    return;
+  }
+  if(d.t === 'world'){
+    Net.players.clear();
+    (d.players || []).forEach(function(p){ Net.players.set(p.uid, p); });
+    if(ME_PUB && !Net.players.has(ME_PUB.uid)) Net.players.set(ME_PUB.uid, localPlayerState());
+    if(NET_CALLBACKS.onWorld) NET_CALLBACKS.onWorld(Array.from(Net.players.values()));
+    return;
+  }
+  if(d.t === 'left'){
+    Net.players.delete(d.uid);
+    if(NET_CALLBACKS.onWorld) NET_CALLBACKS.onWorld(Array.from(Net.players.values()));
+    return;
+  }
+  if(d.t === 'chat'){ if(NET_CALLBACKS.onChat) NET_CALLBACKS.onChat(d.item); return; }
+  if(d.t === 'sys'){ if(NET_CALLBACKS.onChat) NET_CALLBACKS.onChat({ sys:true, text:d.msg, ts:Date.now() }); return; }
+  if(d.t === 'regok'){
+    pendingReg = null;
+    mergeAccounts({}); // noop
+    DB.accounts[String(d.uid)] = { uid:d.uid, name:d.account.name, pass:regPassCache,
+      avatar:'', skins:d.account.skins.slice(), banned:false, muted:false, admin:false, created:Date.now() };
+    saveDB();
+    pendingRegCb && pendingRegCb(d.uid);
+    return;
+  }
+  if(d.t === 'regfail'){
+    pendingRegCb && pendingRegCb(null, d.msg || '注册失败');
+    return;
+  }
+}
+
+let pendingReg = null, pendingRegCb = null, regPassCache = '';
+
+/* ---------- 消息发送 ---------- */
+function netSendMe(){
+  if(!ME || !ME_PUB) return;
+  const st = localPlayerState();
+  if(Net.mode === 'host'){
+    const cur = Net.players.get(ME.uid);
+    if(cur) Object.assign(cur, st);
+    else Net.players.set(ME.uid, st);
+  } else if(Net.mode === 'client' && Net.hostConn && Net.hostConn.open){
+    try { Net.hostConn.send({ t:'me', x:st.x, y:st.y, z:st.z, ry:st.ry, anim:st.anim, skin:st.skin }); } catch(e){}
+  }
+}
+function netSendChat(text){
+  if(Net.mode === 'host'){
+    if(ME.muted){ toast('你已被禁言', true); return; }
+    hostPushChat(ME, text);
+  } else if(Net.mode === 'client' && Net.hostConn && Net.hostConn.open){
+    try { Net.hostConn.send({ t:'chat', text:text }); } catch(e){}
+  } else {
+    if(NET_CALLBACKS.onChat) NET_CALLBACKS.onChat({ uid:ME.uid, name:ME.name, text:text, ts:Date.now() });
+  }
+}
+function netAdmin(cmd, payload){
+  if(Net.mode === 'host'){ hostAdmin(cmd, payload); broadcastWorld(); broadcastAccounts(); }
+  else if(Net.mode === 'client' && Net.hostConn && Net.hostConn.open){
+    try { Net.hostConn.send({ t:'admin', cmd:cmd, payload:payload }); } catch(e){}
+  } else {
+    // 本地模式：直接操作本地库
+    hostAdmin(cmd, payload);
+    refreshAllAccountUI();
+  }
+}
+function netRegister(name, pass, cb){
+  if(Net.mode === 'host'){
+    let dup = false;
+    Object.keys(DB.accounts).forEach(function(k){ if(DB.accounts[k].name === name) dup = true; });
+    if(dup){ cb(null, '昵称已被占用，换一个吧'); return; }
+    const uidNew = nextUid();
+    DB.accounts[String(uidNew)] = { uid:uidNew, name:name, pass:pass, avatar:'', skins:['default'],
+                                    banned:false, muted:false, admin:false, created:Date.now() };
+    saveDB(); broadcastAccounts();
+    cb(uidNew);
+  } else if(Net.mode === 'client' && Net.hostConn && Net.hostConn.open){
+    regPassCache = pass;
+    let done = false;
+    const wrapped = function(uid, err){
+      if(done) return;
+      done = true;
+      cb(uid, err);
+    };
+    pendingRegCb = wrapped;
+    try { Net.hostConn.send({ t:'register', name:name, pass:pass }); }
+    catch(e){ wrapped(null, '网络繁忙，请稍后再试'); return; }
+    setTimeout(function(){ wrapped(null, '服务器响应超时，请重试'); }, 5000);
+  } else {
+    let dup = false;
+    Object.keys(DB.accounts).forEach(function(k){ if(DB.accounts[k].name === name) dup = true; });
+    if(dup){ cb(null, '昵称已被占用，换一个吧'); return; }
+    const uidNew = nextUid();
+    DB.accounts[String(uidNew)] = { uid:uidNew, name:name, pass:pass, avatar:'', skins:['default'],
+                                    banned:false, muted:false, admin:false, created:Date.now() };
+    saveDB();
+    cb(uidNew);
+  }
+}
+
+function num(v){ const n = Number(v); return isFinite(n) ? n : 0; }
+
+let syncTimer = null;
+function startSyncLoop(){
+  clearInterval(syncTimer);
+  syncTimer = setInterval(function(){ netSendMe(); }, 80);
+}
+
+function refreshOnlineText(){
+  const n = Net.players.size;
+  if(Net.mode === 'host') netStatus('世界主机 · 在线 ' + n + ' 人', 'on');
+  else if(Net.mode === 'client') netStatus('已接入广场 · 在线 ' + n + ' 人', 'on');
+}
+
+/* =====================================================================
+   6. 玩家本地状态
+   ===================================================================== */
+const me = {
+  x:0, y:0, z:0, vy:0, ry:0, anim:'idle', onGround:true, moving:false,
+  emote:null, emoteT:0
+};
+
+function localPlayerState(){
+  const a = ME || {};
+  return {
+    uid: a.uid != null ? a.uid : -1,
+    name: a.name || '访客',
+    avatar: a.avatar || '',
+    skin: a.skin || 'default',
+    admin: (a.uid === ADMIN_UID),
+    x: me.x, y: me.y, z: me.z, ry: me.ry, anim: me.anim
+  };
+}
+function localPlayerStateFor(acc){
+  return {
+    uid: acc.uid, name: acc.name, avatar: acc.avatar || '',
+    skin: acc.skin || 'default', admin: (acc.uid === ADMIN_UID),
+    x:0, y:0, z:0, ry:0, anim:'idle'
+  };
+}
+
+/* =====================================================================
+   7. Three.js 场景
+   ===================================================================== */
+let renderer, scene, camera, clock;
+let THREE_OK = (typeof window.THREE !== 'undefined');
+
+const ARENA = 26;        // 活动半径
+const GRAVITY = -22;
+const MOVE_SPEED = 7.2;
+const JUMP_V = 9.2;
+
+const PLATFORMS = [];    // {x,z,w,d,top}
+const OBSTACLES = [];    // {x,z,r}
+
+function initThree(){
+  if(!THREE_OK) return false;
+  const canvas = $('#gl');
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias:true, alpha:false });
+  } catch(e){
+    renderer = null;
+    onNoWebGL();
+    return false;
+  }
+  try {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  } catch(e){
+    renderer = null;
+    onNoWebGL();
+    return false;
+  }
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color('#BFE3FF');
+  scene.fog = new THREE.Fog('#BFE3FF', 52, 118);
+
+  camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 400);
+  camera.position.set(0, 8, 14);
+
+  clock = new THREE.Clock();
+
+  // 光照
+  const hemi = new THREE.HemisphereLight('#FFFFFF', '#B9C8E8', 1.05);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#FFF6E0', 2.0);
+  sun.position.set(18, 30, 14);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 90;
+  sun.shadow.camera.left = -34;
+  sun.shadow.camera.right = 34;
+  sun.shadow.camera.top = 34;
+  sun.shadow.camera.bottom = -34;
+  sun.shadow.bias = -0.0009;
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight('#BFD8FF', 0.55);
+  fill.position.set(-16, 12, -14);
+  scene.add(fill);
+
+  buildPlaza();
+  window.addEventListener('resize', onResize);
+  return true;
+}
+
+/* WebGL 不可用时给出提示，但不阻断界面其余功能 */
+let webglWarned = false;
+function onNoWebGL(){
+  if(webglWarned) return;
+  webglWarned = true;
+  const el = $('#errbox');
+  el.style.display = 'block';
+  el.style.color = '#8A5A00';
+  el.style.background = '#FFFBEF';
+  el.style.borderColor = 'rgba(255,184,0,0.42)';
+  el.innerHTML = '<b>当前浏览器/设备无法启用 3D 渲染</b><br>广场画面暂时不可见，但账号、聊天与管理功能仍可正常使用。<br>' +
+                 '请在浏览器设置中开启「硬件加速 / WebGL」后刷新页面。';
+}
+
+function onResize(){
+  if(!renderer) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+
+/* ---------- 地面纹理 ---------- */
+function floorTexture(){
+  const S = 1024;
+  const cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  const pal = ['#F6F9FF','#E7EEFF','#FFF4DE','#FFE9EC','#E6FBF3','#F1E9FF','#E9F6FF','#FFF0E8'];
+  const n = 16, c = S / n;
+  for(let i = 0; i < n; i++){
+    for(let j = 0; j < n; j++){
+      g.fillStyle = pal[(i * 5 + j * 3 + (i * j) % 4) % pal.length];
+      g.fillRect(i * c, j * c, c, c);
+      g.strokeStyle = 'rgba(47,91,255,0.10)';
+      g.lineWidth = 2;
+      g.strokeRect(i * c + 1, j * c + 1, c - 2, c - 2);
+    }
+  }
+  // 中央徽记
+  g.save();
+  g.translate(S / 2, S / 2);
+  g.strokeStyle = 'rgba(255,184,0,0.55)'; g.lineWidth = 12;
+  g.beginPath(); g.arc(0, 0, 150, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(47,91,255,0.35)'; g.lineWidth = 6;
+  g.beginPath(); g.arc(0, 0, 186, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = 'rgba(47,91,255,0.16)';
+  g.beginPath();
+  for(let i = 0; i < 10; i++){
+    const r = i % 2 ? 78 : 168, a = (Math.PI / 5) * i - Math.PI / 2;
+    g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+  }
+  g.closePath(); g.fill();
+  g.restore();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function addPlatform(x, z, w, d, top, color, opts){
+  opts = opts || {};
+  const h = top;
+  const mat = new THREE.MeshStandardMaterial({
+    color: color || '#FFFFFF', roughness: 0.5, metalness: 0.08,
+    emissive: new THREE.Color(opts.emis || '#000000'), emissiveIntensity: opts.ei || 0
+  });
+  const geo = new THREE.BoxGeometry(w, h, d);
+  geo.translate(0, h / 2, 0);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, 0, z);
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+  PLATFORMS.push({ x:x, z:z, w:w, d:d, top:h });
+  if(opts.railing){
+    const rg = new THREE.TorusGeometry(Math.min(w, d) * 0.36, 0.06, 8, 24);
+    const rm = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({
+      color:'#FFC93C', metalness:1, roughness:0.2, emissive:new THREE.Color('#FF9D00'), emissiveIntensity:0.45 }));
+    rm.rotation.x = Math.PI / 2;
+    rm.position.set(x, h + 0.1, z);
+    scene.add(rm);
+  }
+  return m;
+}
+
+function addPillar(x, z, r, h, color, emis){
+  const mat = new THREE.MeshStandardMaterial({ color: color || '#FFFFFF', roughness:0.42, metalness:0.15 });
+  const geo = new THREE.CylinderGeometry(r, r * 1.08, h, 20);
+  geo.translate(0, h / 2, 0);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, 0, z);
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+  // 顶环
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(r * 1.02, 0.07, 8, 26),
+    new THREE.MeshStandardMaterial({ color: emis || '#2F5BFF', metalness:0.9, roughness:0.2,
+      emissive:new THREE.Color(emis || '#2F5BFF'), emissiveIntensity:0.7 }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(x, h, z);
+  scene.add(ring);
+  OBSTACLES.push({ x:x, z:z, r:r + 0.42 });
+  return m;
+}
+
+function addTree(x, z){
+  const tr = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.32, 2.2, 12),
+    new THREE.MeshStandardMaterial({ color:'#B98A5A', roughness:0.9 }));
+  tr.position.set(x, 1.1, z); tr.castShadow = true; scene.add(tr);
+  const leafMat = new THREE.MeshStandardMaterial({ color:'#4FCB8B', roughness:0.75 });
+  const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.6, 14), leafMat);
+  c1.position.set(x, 3.0, z); c1.castShadow = true; scene.add(c1);
+  const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.1, 14), leafMat);
+  c2.position.set(x, 4.1, z); c2.castShadow = true; scene.add(c2);
+  OBSTACLES.push({ x:x, z:z, r:0.62 });
+}
+
+let fountainJets = [];
+let spinPieces = [];
+
+function buildPlaza(){
+  // 地面
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(ARENA + 4, 72),
+    new THREE.MeshStandardMaterial({ map: floorTexture(), roughness:0.82, metalness:0.02 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // 外圈草地
+  const outer = new THREE.Mesh(
+    new THREE.RingGeometry(ARENA + 3.8, ARENA + 24, 72),
+    new THREE.MeshStandardMaterial({ color:'#DCEBF7', roughness:1 }));
+  outer.rotation.x = -Math.PI / 2;
+  outer.position.y = -0.02;
+  outer.receiveShadow = true;
+  scene.add(outer);
+
+  // 中央喷泉
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.6, 4.9, 0.6, 40),
+    new THREE.MeshStandardMaterial({ color:'#FFFFFF', roughness:0.5 }));
+  base.position.set(0, 0.3, 0); base.receiveShadow = true; base.castShadow = true; scene.add(base);
+
+  const water = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.1, 4.1, 0.26, 40),
+    new THREE.MeshStandardMaterial({ color:'#57B6FF', roughness:0.12, metalness:0.35,
+      emissive:new THREE.Color('#1E6FE0'), emissiveIntensity:0.25 }));
+  water.position.set(0, 0.62, 0); scene.add(water);
+
+  const pillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 1.25, 2.1, 24),
+    new THREE.MeshStandardMaterial({ color:'#FFFFFF', roughness:0.45 }));
+  pillar.position.set(0, 1.7, 0); pillar.castShadow = true; scene.add(pillar);
+
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(1.05, 28, 20),
+    new THREE.MeshStandardMaterial({ color:'#FFD24D', metalness:1, roughness:0.16,
+      emissive:new THREE.Color('#FFB800'), emissiveIntensity:0.72 }));
+  orb.position.set(0, 3.9, 0); orb.castShadow = true; scene.add(orb);
+  spinPieces.push({ obj: orb, axis:'y', speed:0.5 });
+
+  // 水柱
+  for(let i = 0; i < 10; i++){
+    const a = (Math.PI * 2 / 10) * i;
+    const r = 3.45;
+    const jet = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.12, 1.6, 8),
+      new THREE.MeshStandardMaterial({ color:'#9FD8FF', transparent:true, opacity:0.8,
+        emissive:new THREE.Color('#57B6FF'), emissiveIntensity:0.5 }));
+    jet.position.set(Math.cos(a) * r, 1.3, Math.sin(a) * r);
+    scene.add(jet);
+    fountainJets.push({ obj:jet, base:1.3, phase:i * 0.53, amp:0.42 });
+  }
+
+  // 四个舞台方块
+  addPlatform(-11, -11, 6, 6, 1.3, '#FFFFFF', { emis:'#2F5BFF', ei:0.12, railing:true });
+  addPlatform( 11, -11, 6, 6, 2.0, '#FFFFFF', { emis:'#FFB800', ei:0.12, railing:true });
+  addPlatform(-11,  11, 6, 6, 2.0, '#FFFFFF', { emis:'#22C55E', ei:0.12, railing:true });
+  addPlatform( 11,  11, 6, 6, 1.3, '#FFFFFF', { emis:'#E23B4A', ei:0.12, railing:true });
+
+  // 高台 + 楼梯
+  addPlatform(0, -17, 8, 6, 3.0, '#FFF7E6', { emis:'#FFB800', ei:0.14 });
+  for(let i = 0; i < 3; i++){
+    addPlatform(0, -12.2 + i * 1.7, 6, 1.7, 1.0 + i * 1.0, '#FFFFFF', { emis:'#FFB800', ei:0.05 });
+  }
+
+  // 装饰柱
+  const cols = ['#2F5BFF','#FFB800','#22C55E','#E23B4A','#9B4DFF','#00C8FF'];
+  for(let i = 0; i < 6; i++){
+    const a = (Math.PI * 2 / 6) * i + Math.PI / 6;
+    addPillar(Math.cos(a) * 17.5, Math.sin(a) * 17.5, 0.7, 5.2 + (i % 3) * 0.8, '#FFFFFF', cols[i]);
+  }
+
+  // 树木
+  addTree(-20, 4); addTree(20, -4); addTree(-16, 18); addTree(17, 17);
+
+  // 旋转风车
+  for(let i = 0; i < 4; i++){
+    const g = new THREE.Group();
+    const hub = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.3, 0.5, 16),
+      new THREE.MeshStandardMaterial({ color:'#FFFFFF', metalness:0.6, roughness:0.3 }));
+    hub.rotation.x = Math.PI / 2;
+    g.add(hub);
+    for(let k = 0; k < 5; k++){
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.9, 0.1),
+        new THREE.MeshStandardMaterial({ color: cols[(i + k) % cols.length], metalness:0.5, roughness:0.3,
+          emissive:new THREE.Color(cols[(i + k) % cols.length]), emissiveIntensity:0.25 }));
+      blade.position.set(1.6, 0, 0);
+      const holder = new THREE.Group();
+      holder.add(blade);
+      holder.rotation.z = (Math.PI * 2 / 5) * k;
+      g.add(holder);
+    }
+    const a = (Math.PI * 2 / 4) * i + Math.PI / 4;
+    g.position.set(Math.cos(a) * 22, 5.2, Math.sin(a) * 22);
+    g.lookAt(0, 5.2, 0);
+    scene.add(g);
+    spinPieces.push({ obj:g, axis:'z', speed:0.65 });
+  }
+
+  // 围栏
+  const fenceMat = new THREE.MeshStandardMaterial({ color:'#FFFFFF', roughness:0.4, metalness:0.2 });
+  const ringGeo = new THREE.TorusGeometry(ARENA + 2.4, 0.16, 8, 80);
+  const ring = new THREE.Mesh(ringGeo, fenceMat);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 1.5;
+  scene.add(ring);
+  for(let i = 0; i < 24; i++){
+    const a = (Math.PI * 2 / 24) * i;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.0, 10), fenceMat);
+    post.position.set(Math.cos(a) * (ARENA + 2.4), 1.5, Math.sin(a) * (ARENA + 2.4));
+    post.castShadow = true;
+    scene.add(post);
+  }
+
+  // 漂浮气球
+  for(let i = 0; i < 14; i++){
+    const col = cols[i % cols.length];
+    const b = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 16, 12),
+      new THREE.MeshStandardMaterial({ color:col, metalness:0.3, roughness:0.35,
+        emissive:new THREE.Color(col), emissiveIntensity:0.3 }));
+    const a = (Math.PI * 2 / 14) * i;
+    const r = 12 + (i % 5) * 3.2;
+    b.position.set(Math.cos(a) * r, 6 + (i % 4) * 1.5, Math.sin(a) * r);
+    b.castShadow = true;
+    scene.add(b);
+    fountainJets.push({ obj:b, base:b.position.y, phase:i * 0.7, amp:0.5 });
+  }
+}
+
+/* =====================================================================
+   8. 火柴人角色工厂
+   ===================================================================== */
+const FIG = {
+  hip: 1.72, shoulder: 2.90, neckTop: 3.12, headY: 3.38, headR: 0.30,
+  elbow: 2.20, wrist: 1.52, knee: 0.92, ankle: 0.09,
+  hipX: 0.20, shX: 0.40
+};
+
+function cylUp(rt, rb, len, mat){
+  const g = new THREE.CylinderGeometry(rt, rb, len, 14, 1, false);
+  g.translate(0, len / 2, 0);
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; return m;
+}
+function cylDown(rt, rb, len, mat){
+  const g = new THREE.CylinderGeometry(rt, rb, len, 14, 1, false);
+  g.translate(0, -len / 2, 0);
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; return m;
+}
+function ballMesh(r, mat){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), mat);
+  m.castShadow = true; return m;
+}
+
+function skinMaterial(sd, forGlow){
+  const m = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(safeColor(sd.color)),
+    metalness: sd.metal, roughness: sd.rough,
+    emissive: new THREE.Color(safeColor(sd.emis, '#000000')),
+    emissiveIntensity: forGlow ? sd.ei : sd.ei
+  });
+  m.userData.rainbow = !!sd.rainbow;
+  return m;
+}
+
+function buildFigure(sd){
+  const root = new THREE.Group();
+  const inner = new THREE.Group();
+  root.add(inner);
+  const mat = skinMaterial(sd);
+
+  // 头
+  const head = new THREE.Group();
+  head.position.y = FIG.headY;
+  inner.add(head);
+  head.add(ballMesh(FIG.headR, mat));
+
+  // 颈
+  const neck = cylUp(0.115, 0.125, FIG.neckTop - FIG.shoulder, mat);
+  neck.position.y = FIG.shoulder;
+  inner.add(neck);
+
+  // 躯干
+  const torso = new THREE.Group();
+  torso.position.y = FIG.hip;
+  inner.add(torso);
+  torso.add(cylUp(0.145, 0.15, FIG.shoulder - FIG.hip, mat));
+  const hipBar = ballMesh(0.155, mat); hipBar.position.y = 0; torso.add(hipBar);
+  const shBarG = new THREE.CylinderGeometry(0.105, 0.105, FIG.shX * 2, 14);
+  shBarG.rotateZ(Math.PI / 2);
+  const shBar = new THREE.Mesh(shBarG, mat); shBar.castShadow = true;
+  shBar.position.y = FIG.shoulder - FIG.hip;
+  torso.add(shBar);
+
+  function makeArm(side){
+    const sx = side * FIG.shX;
+    const upper = new THREE.Group();
+    upper.position.set(sx, FIG.shoulder - FIG.hip, 0);
+    torso.add(upper);
+    const upperLen = FIG.shoulder - FIG.elbow;
+    upper.add(cylDown(0.115, 0.10, upperLen, mat));
+    const shoulderBall = ballMesh(0.135, mat); shoulderBall.position.y = 0; upper.add(shoulderBall);
+
+    const fore = new THREE.Group();
+    fore.position.y = -upperLen;
+    upper.add(fore);
+    const foreLen = FIG.elbow - FIG.wrist;
+    fore.add(cylDown(0.10, 0.09, foreLen, mat));
+    const elbowBall = ballMesh(0.108, mat); fore.add(elbowBall);
+
+    const hand = new THREE.Group();
+    hand.position.y = -foreLen;
+    fore.add(hand);
+    hand.add(ballMesh(0.12, mat));
+    // 三指
+    for(let i = -1; i <= 1; i++){
+      const fg = new THREE.CylinderGeometry(0.032, 0.018, 0.20, 8);
+      fg.translate(0, -0.10, 0);
+      const f = new THREE.Mesh(fg, mat); f.castShadow = true;
+      f.position.set(i * 0.062, -0.07, 0.02);
+      f.rotation.x = 0.16;
+      hand.add(f);
+    }
+    return { upper:upper, fore:fore, hand:hand };
+  }
+
+  function makeLeg(side){
+    const lx = side * FIG.hipX;
+    const thigh = new THREE.Group();
+    thigh.position.set(lx, 0, 0);
+    torso.add(thigh);
+    const thighLen = FIG.hip - FIG.knee;
+    thigh.add(cylDown(0.135, 0.115, thighLen, mat));
+    const hipBall = ballMesh(0.15, mat); thigh.add(hipBall);
+
+    const shin = new THREE.Group();
+    shin.position.y = -thighLen;
+    thigh.add(shin);
+    const shinLen = FIG.knee - FIG.ankle;
+    shin.add(cylDown(0.115, 0.088, shinLen, mat));
+    const kneeBall = ballMesh(0.12, mat); shin.add(kneeBall);
+
+    const foot = new THREE.Group();
+    foot.position.y = -shinLen;
+    shin.add(foot);
+    const fg = new THREE.BoxGeometry(0.22, 0.14, 0.40);
+    fg.translate(0, -0.05, 0.10);
+    const fm = new THREE.Mesh(fg, mat); fm.castShadow = true;
+    foot.add(fm);
+    // 脚趾
+    for(let i = -1; i <= 1; i++){
+      const tg = new THREE.CylinderGeometry(0.036, 0.02, 0.18, 8);
+      tg.translate(0, -0.09, 0);
+      const t = new THREE.Mesh(tg, mat); t.castShadow = true;
+      t.position.set(i * 0.07, -0.06, 0.30);
+      t.rotation.x = -1.25;
+      foot.add(t);
+    }
+    return { thigh:thigh, shin:shin, foot:foot };
+  }
+
+  const armL = makeArm(-1), armR = makeArm(1);
+  const legL = makeLeg(-1), legR = makeLeg(1);
+
+  return {
+    root: root, inner: inner, mat: mat,
+    head: head, torso: torso,
+    armL: armL, armR: armR, legL: legL, legR: legR
+  };
+}
+
+function applySkin(fig, skinId){
+  const sd = skinOf(skinId);
+  fig.mat.color.set(safeColor(sd.color));
+  fig.mat.metalness = sd.metal;
+  fig.mat.roughness = sd.rough;
+  fig.mat.emissive.set(safeColor(sd.emis, '#000000'));
+  fig.mat.emissiveIntensity = sd.ei;
+  fig.mat.userData.rainbow = !!sd.rainbow;
+  if(!sd.rainbow) fig.mat.userData.baseEmis = safeColor(sd.emis, '#000000');
+}
+
+/* ---------- 名牌 ---------- */
+function makeTagCanvas(name, uid, admin){
+  const W = 512, H = 168;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, W, H);
+
+  const text = String(name || '玩家').slice(0, 14);
+  g.font = '700 46px "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif';
+  const tw = g.measureText(text).width;
+  const badgeW = admin ? 108 : 0;
+  const padX = 34;
+  const boxW = Math.min(W - 8, tw + padX * 2 + badgeW);
+  const x0 = (W - boxW) / 2, y0 = 18, bh = 104, r = bh / 2;
+
+  g.beginPath();
+  g.moveTo(x0 + r, y0);
+  g.lineTo(x0 + boxW - r, y0);
+  g.quadraticCurveTo(x0 + boxW, y0, x0 + boxW, y0 + r);
+  g.lineTo(x0 + boxW, y0 + bh - r);
+  g.quadraticCurveTo(x0 + boxW, y0 + bh, x0 + boxW - r, y0 + bh);
+  g.lineTo(x0 + r, y0 + bh);
+  g.quadraticCurveTo(x0, y0 + bh, x0, y0 + bh - r);
+  g.lineTo(x0, y0 + r);
+  g.quadraticCurveTo(x0, y0, x0 + r, y0);
+  g.closePath();
+  g.fillStyle = 'rgba(255,255,255,0.95)';
+  g.fill();
+  g.lineWidth = 5;
+  g.strokeStyle = admin ? 'rgba(226,59,74,0.85)' : 'rgba(47,91,255,0.75)';
+  g.stroke();
+
+  g.textBaseline = 'middle';
+  let tx = x0 + padX;
+  if(badgeW){
+    g.fillStyle = '#C42033';
+    g.font = '800 30px "PingFang SC",sans-serif';
+    g.fillText('ADMIN', tx, y0 + bh / 2 + 2);
+    tx += badgeW;
+  }
+  g.fillStyle = '#0F1A33';
+  g.font = '700 46px "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif';
+  g.fillText(text, tx, y0 + bh / 2 + 2);
+
+  // UID 小字
+  g.fillStyle = 'rgba(90,106,136,0.95)';
+  g.font = '600 26px "SF Mono","Menlo","Consolas",monospace';
+  g.textAlign = 'center';
+  g.fillText('UID ' + uid, W / 2, y0 + bh + 30);
+  g.textAlign = 'left';
+
+  return cv;
+}
+
+/* =====================================================================
+   9. 角色管理
+   ===================================================================== */
+const avatars = new Map();   // uid -> { root, fig, tag, tagTex, tagUrl, skin, bubbleEl, bubbleT, name, avatar }
+
+function ensureAvatar(state){
+  let a = avatars.get(state.uid);
+  if(!a){
+    const fig = buildFigure(skinOf(state.skin));
+    scene.add(fig.root);
+    const tag = buildTag(state);
+    fig.root.add(tag.sprite);
+    a = { root:fig.root, fig:fig, tag:tag, skin:state.skin, name:state.name, avatar:state.avatar,
+          bubbleEl:null, bubbleT:0, walkPhase:0, lastPos:new THREE.Vector3() };
+    avatars.set(state.uid, a);
+  } else {
+    if(a.skin !== state.skin){ applySkin(a.fig, state.skin); a.skin = state.skin; }
+    if(a.name !== state.name || a.avatar !== state.avatar){
+      a.name = state.name; a.avatar = state.avatar;
+      refreshTag(a, state);
+    }
+  }
+  return a;
+}
+
+function buildTag(state){
+  const cv = makeTagCanvas(state.name, state.uid, state.uid === ADMIN_UID);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map:tex, transparent:true, depthTest:true });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(3.1, 1.02, 1);
+  sprite.position.set(0, FIG.headY + FIG.headR + 1.28, 0);
+  return { sprite:sprite, tex:tex, cv:cv };
+}
+function refreshTag(a, state){
+  const cv = makeTagCanvas(state.name, state.uid, state.uid === ADMIN_UID);
+  a.tag.tex.image = cv;
+  a.tag.tex.needsUpdate = true;
+}
+
+function removeAvatar(uid){
+  const a = avatars.get(uid);
+  if(!a) return;
+  scene.remove(a.root);
+  disposeGroup(a.root);
+  if(a.bubbleEl && a.bubbleEl.parentNode) a.bubbleEl.parentNode.removeChild(a.bubbleEl);
+  avatars.delete(uid);
+}
+
+function disposeGroup(obj){
+  obj.traverse(function(o){
+    if(o.geometry) o.geometry.dispose();
+    if(o.material){
+      if(o.material.map) o.material.map.dispose();
+      o.material.dispose();
+    }
+  });
+}
+
+function syncAvatars(list){
+  const alive = {};
+  list.forEach(function(st){
+    if(st.uid === ME_PUB.uid) return;
+    alive[st.uid] = true;
+    const a = ensureAvatar(st);
+    a.root.visible = true;
+    a.root.position.set(st.x, st.y, st.z);
+    a.root.rotation.y = st.ry;
+    a.netAnim = st.anim;
+  });
+  avatars.forEach(function(a, uid){
+    if(!alive[uid]) removeAvatar(uid);
+  });
+}
+
+/* =====================================================================
+   10. 相机与移动
+   ===================================================================== */
+const cam = { yaw: 0, pitch: 0.42, dist: 13.5 };
+
+function updateCamera(dt){
+  const tx = me.x, ty = me.y + 2.2, tz = me.z;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const desiredX = tx + Math.sin(cam.yaw) * cam.dist * cp;
+  const desiredZ = tz + Math.cos(cam.yaw) * cam.dist * cp;
+  const desiredY = ty + cam.dist * sp;
+  camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 9);
+  camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 9);
+  camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 9);
+  camera.lookAt(tx, ty + 0.42, tz);
+}
+
+function groundHeightAt(x, z){
+  let h = 0;
+  for(let i = 0; i < PLATFORMS.length; i++){
+    const p = PLATFORMS[i];
+    if(Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2){
+      if(p.top > h) h = p.top;
+    }
+  }
+  return h;
+}
+
+function resolveObstacles(px, pz, py){
+  for(let i = 0; i < OBSTACLES.length; i++){
+    const o = OBSTACLES[i];
+    if(py > 2.6) continue;
+    const dx = px - o.x, dz = pz - o.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if(d < o.r && d > 0.0001){
+      px = o.x + (dx / d) * o.r;
+      pz = o.z + (dz / d) * o.r;
+    }
+  }
+  return [px, pz];
+}
+
+const keys = {};
+const stick = { active:false, id:null, dx:0, dy:0, mag:0 };
+
+function updateLocalPlayer(dt){
+  if(!ME) return;
+  let mvF = 0, mvS = 0;
+
+  if(keys['KeyW'] || keys['ArrowUp']) mvF += 1;
+  if(keys['KeyS'] || keys['ArrowDown']) mvF -= 1;
+  if(keys['KeyA'] || keys['ArrowLeft']) mvS -= 1;
+  if(keys['KeyD'] || keys['ArrowRight']) mvS += 1;
+
+  if(stick.active){
+    mvF += -stick.dy;
+    mvS += stick.dx;
+  }
+
+  const len = Math.sqrt(mvF * mvF + mvS * mvS);
+  let moving = false;
+  if(len > 0.08){
+    moving = true;
+    const nf = mvF / len, ns = mvS / len;
+    // 以相机朝向为基准
+    const cy = cam.yaw;
+    const fx = -Math.sin(cy), fz = -Math.cos(cy);
+    const rx = Math.cos(cy),  rz = -Math.sin(cy);
+    let dx = fx * nf + rx * ns;
+    let dz = fz * nf + rz * ns;
+    const dl = Math.sqrt(dx * dx + dz * dz);
+    if(dl > 0.0001){
+      dx /= dl; dz /= dl;
+      const spd = MOVE_SPEED * Math.min(1, len);
+      me.x += dx * spd * dt;
+      me.z += dz * spd * dt;
+      const targetRy = Math.atan2(dx, dz);
+      let diff = targetRy - me.ry;
+      while(diff > Math.PI) diff -= Math.PI * 2;
+      while(diff < -Math.PI) diff += Math.PI * 2;
+      me.ry += diff * Math.min(1, dt * 12);
+    }
+  }
+
+  // 边界
+  const rr = Math.sqrt(me.x * me.x + me.z * me.z);
+  if(rr > ARENA){
+    me.x = me.x / rr * ARENA;
+    me.z = me.z / rr * ARENA;
+  }
+  const rp = resolveObstacles(me.x, me.z, me.y);
+  me.x = rp[0]; me.z = rp[1];
+
+  // 竖直
+  const gh = groundHeightAt(me.x, me.z);
+  me.vy += GRAVITY * dt;
+  me.y += me.vy * dt;
+  if(me.y <= gh){
+    me.y = gh;
+    me.vy = 0;
+    me.onGround = true;
+  } else {
+    me.onGround = false;
+  }
+
+  me.moving = moving && me.onGround;
+  me.anim = !me.onGround ? 'air' : (me.moving ? 'walk' : 'idle');
+}
+
+function doJump(){
+  if(!ME) return;
+  if(me.onGround){
+    me.vy = JUMP_V;
+    me.onGround = false;
+    me.anim = 'air';
+  }
+}
+
+/* =====================================================================
+   11. 每一帧的动画
+   ===================================================================== */
+let sceneTime = 0;
+
+function poseFigure(a, dt, isLocal){
+  const f = a.fig;
+  const anim = isLocal ? me.anim : (a.netAnim || 'idle');
+  const t = sceneTime;
+
+  if(a.skin === 'rainbow'){
+    const hue = (t * 90) % 360;
+    f.mat.emissive.setHSL(hue / 360, 0.9, 0.55);
+    f.mat.color.setHSL(((hue + 120) % 360) / 360, 0.75, 0.55);
+    f.mat.emissiveIntensity = 0.55;
+  }
+
+  const emote = isLocal ? me.emote : a.netEmote;
+
+  if(anim === 'walk'){
+    a.walkPhase += dt * 9.5;
+    const s = Math.sin(a.walkPhase), c = Math.cos(a.walkPhase);
+    f.legL.thigh.rotation.x = s * 0.68;
+    f.legR.thigh.rotation.x = -s * 0.68;
+    f.legL.shin.rotation.x = Math.max(0, -s) * 0.72 - 0.06;
+    f.legR.shin.rotation.x = Math.max(0, s) * 0.72 - 0.06;
+    f.legL.foot.rotation.x = -f.legL.thigh.rotation.x * 0.32;
+    f.legR.foot.rotation.x = -f.legR.thigh.rotation.x * 0.32;
+    f.armL.upper.rotation.x = -s * 0.62;
+    f.armR.upper.rotation.x = s * 0.62;
+    f.armL.fore.rotation.x = -0.18 - Math.max(0, -s) * 0.35;
+    f.armR.fore.rotation.x = -0.18 - Math.max(0, s) * 0.35;
+    f.armL.upper.rotation.z =  0.10;
+    f.armR.upper.rotation.z = -0.10;
+    f.inner.position.y = Math.abs(c) * 0.075;
+    f.torso.rotation.y = s * 0.10;
+    f.torso.rotation.x = 0.05;
+    f.head.rotation.z = -s * 0.05;
+  } else if(anim === 'air'){
+    f.legL.thigh.rotation.x = -0.55;
+    f.legR.thigh.rotation.x = 0.30;
+    f.legL.shin.rotation.x = 0.85;
+    f.legR.shin.rotation.x = 0.22;
+    f.legL.foot.rotation.x = 0.25;
+    f.legR.foot.rotation.x = 0.05;
+    f.armL.upper.rotation.x = -1.75;
+    f.armR.upper.rotation.x = -1.75;
+    f.armL.upper.rotation.z = 0.34;
+    f.armR.upper.rotation.z = -0.34;
+    f.armL.fore.rotation.x = -0.35;
+    f.armR.fore.rotation.x = -0.35;
+    f.inner.position.y = 0;
+    f.torso.rotation.y = 0;
+    f.torso.rotation.x = -0.06;
+    f.head.rotation.z = 0;
+  } else {
+    // idle
+    const b = Math.sin(t * 2.1) * 0.045;
+    f.legL.thigh.rotation.x = 0 + b * 0.25;
+    f.legR.thigh.rotation.x = 0 - b * 0.25;
+    f.legL.shin.rotation.x = -0.03;
+    f.legR.shin.rotation.x = -0.03;
+    f.legL.foot.rotation.x = 0;
+    f.legR.foot.rotation.x = 0;
+    f.armL.upper.rotation.x = b;
+    f.armR.upper.rotation.x = -b;
+    f.armL.upper.rotation.z = 0.13 + b * 0.2;
+    f.armR.upper.rotation.z = -0.13 - b * 0.2;
+    f.armL.fore.rotation.x = -0.14;
+    f.armR.fore.rotation.x = -0.14;
+    f.inner.position.y = b * 0.28;
+    f.torso.rotation.y = Math.sin(t * 1.5) * 0.03;
+    f.torso.rotation.x = b * 0.5;
+    f.head.rotation.z = Math.sin(t * 1.6) * 0.03;
+  }
+
+  if(emote && a.emoteT > 0){
+    a.emoteT -= dt;
+    const p = sceneTime * 7;
+    if(emote === 'wave'){
+      f.armR.upper.rotation.x = -2.15;
+      f.armR.upper.rotation.z = -0.55 + Math.sin(p) * 0.45;
+      f.armR.fore.rotation.x = -0.25;
+    } else if(emote === 'dance'){
+      f.inner.position.y = Math.abs(Math.sin(p * 0.8)) * 0.5;
+      f.torso.rotation.y = Math.sin(p) * 0.45;
+      f.armL.upper.rotation.x = -1.35 + Math.sin(p) * 0.7;
+      f.armR.upper.rotation.x = -1.35 - Math.sin(p) * 0.7;
+      f.armL.upper.rotation.z = 0.75;
+      f.armR.upper.rotation.z = -0.75;
+      f.legL.thigh.rotation.x = Math.sin(p) * 0.4;
+      f.legR.thigh.rotation.x = -Math.sin(p) * 0.4;
+    } else if(emote === 'spin'){
+      a.root.rotation.y += dt * 9;
+      f.armL.upper.rotation.z = 1.25;
+      f.armR.upper.rotation.z = -1.25;
+      f.inner.position.y = 0.1;
+    } else if(emote === 'sit'){
+      f.inner.position.y = -0.42;
+      f.legL.thigh.rotation.x = -1.5;
+      f.legR.thigh.rotation.x = -1.5;
+      f.legL.shin.rotation.x = 1.5;
+      f.legR.shin.rotation.x = 1.5;
+    }
+    if(a.emoteT <= 0){
+      a.emoteT = 0;
+      if(isLocal){ me.emote = null; }
+      else { a.netEmote = null; }
+    }
+  }
+}
+
+function updateBubbles(){
+  avatars.forEach(function(a, uid){
+    if(!a.bubbleEl) return;
+    a.bubbleT -= 1 / 60;
+    if(a.bubbleT <= 0){
+      if(a.bubbleEl.parentNode) a.bubbleEl.parentNode.removeChild(a.bubbleEl);
+      a.bubbleEl = null;
+      return;
+    }
+    const v = a.root.position.clone();
+    v.y += FIG.headY + FIG.headR + 2.35;
+    v.project(camera);
+    if(v.z > 1){ a.bubbleEl.style.display = 'none'; return; }
+    a.bubbleEl.style.display = '';
+    const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+    a.bubbleEl.style.left = sx + 'px';
+    a.bubbleEl.style.top = sy + 'px';
+  });
+}
+
+function showBubble(uid, text){
+  const a = avatars.get(uid);
+  if(!a) return;
+  if(!a.bubbleEl){
+    const el = document.createElement('div');
+    el.className = 'bubble';
+    $('#bubbles').appendChild(el);
+    a.bubbleEl = el;
+  }
+  a.bubbleEl.textContent = text;
+  a.bubbleEl.style.display = '';
+  a.bubbleT = 4.2;
+}
+
+/* =====================================================================
+   12. 渲染循环
+   ===================================================================== */
+let rafId = null;
+let frameAcc = 0;
+function animate(){
+  rafId = requestAnimationFrame(animate);
+  if(!renderer || !scene || !camera) return;
+  const raw = clock.getDelta();
+  if(document.hidden) return;
+  // 联机握手/接入阶段把帧率压到 12，让主线程优先处理网络信令
+  let busy = false;
+  try { busy = Net.connecting || !Net.ready; } catch(e){ busy = false; }
+  frameAcc += raw;
+  if(frameAcc < 1 / (busy ? 12 : 36)) return;
+  const dt = Math.min(0.05, frameAcc);
+  frameAcc = 0;
+  sceneTime += dt;
+
+  updateLocalPlayer(dt);
+  updateCamera(dt);
+
+  // 本地角色
+  if(ME_PUB){
+    const st = localPlayerState();
+    const a = ensureAvatar(st);
+    a.root.position.set(me.x, me.y, me.z);
+    a.root.rotation.y = me.ry;
+    a.netAnim = me.anim;
+    poseFigure(a, dt, true);
+  }
+
+  avatars.forEach(function(a, uid){
+    if(ME_PUB && uid === ME_PUB.uid) return;
+    poseFigure(a, dt, false);
+  });
+
+  // 场景动效
+  for(let i = 0; i < fountainJets.length; i++){
+    const j = fountainJets[i];
+    j.obj.position.y = j.base + Math.sin(sceneTime * 1.8 + j.phase) * j.amp;
+  }
+  for(let i = 0; i < spinPieces.length; i++){
+    const s = spinPieces[i];
+    if(s.axis === 'y') s.obj.rotation.y += dt * s.speed;
+    else s.obj.rotation[s.axis] += dt * s.speed;
+  }
+
+  updateBubbles();
+  renderer.render(scene, camera);
+}
+
+/* =====================================================================
+   13. 聊天 UI
+   ===================================================================== */
+function pushChatLine(item){
+  const list = $('#chatList');
+  const div = document.createElement('div');
+  if(item.sys){
+    div.className = 'chatline sys';
+    div.textContent = item.text;
+  } else {
+    div.className = 'chatline';
+    div.innerHTML = '<b>' + esc(item.name) + '</b>：' + esc(item.text);
+  }
+  list.appendChild(div);
+  while(list.childNodes.length > 60) list.removeChild(list.firstChild);
+  list.scrollTop = list.scrollHeight;
+  if(item.uid != null) showBubble(item.uid, item.text);
+}
+
+/* =====================================================================
+   14. 抽屉 / 面板
+   ===================================================================== */
+function openDrawer(id){
+  $('#' + id).classList.add('open');
+  document.body.classList.add('drawer-open');
+}
+function closeDrawer(id){
+  $('#' + id).classList.remove('open');
+  if(!document.querySelector('.drawer.open')) document.body.classList.remove('drawer-open');
+}
+function closeAllDrawers(){
+  $$('.drawer').forEach(function(d){ d.classList.remove('open'); });
+  document.body.classList.remove('drawer-open');
+}
+
+/* ---------- 皮肤网格 ---------- */
+function renderSkinGrid(){
+  const grid = $('#skinGrid');
+  grid.innerHTML = '';
+  SKINS.forEach(function(sd){
+    const owned = ME && ME.skins && ME.skins.indexOf(sd.id) >= 0;
+    const el = document.createElement('button');
+    el.className = 'skin-card' + (owned ? '' : ' locked') + (ME && ME.skin === sd.id ? ' on' : '');
+    el.setAttribute('aria-pressed', (ME && ME.skin === sd.id) ? 'true' : 'false');
+    el.innerHTML =
+      '<div class="skin-sw"><i style="background:' + safeColor(sd.color) + ';box-shadow:0 0 12px ' + safeColor(sd.emis, '#000') + '"></i></div>' +
+      '<div class="skin-name">' + esc(sd.name) + '</div>' +
+      '<div class="uidline" style="margin-top:2px">' + (owned ? '已拥有' : '未解锁') + '</div>';
+    el.addEventListener('click', function(){
+      if(owned){
+        ME.skin = sd.id;
+        saveDB();
+        syncMe();
+        renderSkinGrid();
+        toast('已换上「' + sd.name + '」');
+      } else {
+        toast('尚未拥有该皮肤', true);
+      }
+    });
+    grid.appendChild(el);
+  });
+}
+
+/* ---------- 管理面板列表 ---------- */
+function renderAdminPanel(){
+  if(!ME || ME.uid !== ADMIN_UID) return;
+
+  const uidSel = $('#admSkinUid');
+  const skinSel = $('#admSkinId');
+  const prevU = uidSel.value, prevS = skinSel.value;
+  uidSel.innerHTML = '';
+  skinSel.innerHTML = '';
+  Object.keys(DB.accounts).sort(function(a, b){ return Number(a) - Number(b); }).forEach(function(k){
+    const a = DB.accounts[k];
+    const o = document.createElement('option');
+    o.value = k;
+    o.textContent = 'UID ' + a.uid + ' · ' + a.name;
+    uidSel.appendChild(o);
+  });
+  SKINS.forEach(function(sd){
+    const o = document.createElement('option');
+    o.value = sd.id;
+    o.textContent = sd.name;
+    skinSel.appendChild(o);
+  });
+  if(prevU) uidSel.value = prevU;
+  if(prevS) skinSel.value = prevS;
+
+  const list = $('#admList');
+  list.innerHTML = '';
+  const online = {};
+  Net.players.forEach(function(p){ online[p.uid] = true; });
+
+  Object.keys(DB.accounts).sort(function(a, b){ return Number(a) - Number(b); }).forEach(function(k){
+    const a = DB.accounts[k];
+    const row = document.createElement('div');
+    row.className = 'acct-row';
+    const av = a.avatar
+      ? '<img class="mini" src="' + a.avatar + '" alt="" />'
+      : '<div class="mini" style="display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px">' + esc((a.name || '?').charAt(0)) + '</div>';
+    const tags = [];
+    if(a.uid === ADMIN_UID) tags.push('<span class="tag ban">管理员</span>');
+    if(a.banned) tags.push('<span class="tag ban">已封禁</span>');
+    if(a.muted) tags.push('<span class="tag mute">已禁言</span>');
+    if(online[a.uid]) tags.push('<span class="tag ok">在线</span>');
+    row.innerHTML =
+      av +
+      '<div class="acct-info"><div class="nm">' + esc(a.name) + '</div>' +
+      '<div class="mt">UID ' + a.uid + ' · ' + (a.skins || []).length + ' 款皮肤</div>' +
+      '<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">' + tags.join('') + '</div></div>';
+
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;flex-direction:column;gap:4px';
+    if(a.uid !== ADMIN_UID){
+      const b1 = document.createElement('button');
+      b1.className = 'btn btn-sm' + (a.banned ? '' : ' btn-danger');
+      b1.textContent = a.banned ? '解封' : '封号';
+      b1.addEventListener('click', function(){ netAdmin(a.banned ? 'unban' : 'ban', { uid:a.uid }); setTimeout(renderAdminPanel, 300); });
+      const b2 = document.createElement('button');
+      b2.className = 'btn btn-sm';
+      b2.textContent = a.muted ? '解除禁言' : '禁言';
+      b2.addEventListener('click', function(){ netAdmin(a.muted ? 'unmute' : 'mute', { uid:a.uid }); setTimeout(renderAdminPanel, 300); });
+      btns.appendChild(b1); btns.appendChild(b2);
+    }
+    const b3 = document.createElement('button');
+    b3.className = 'btn btn-sm btn-gold';
+    b3.textContent = '切换登录';
+    b3.addEventListener('click', function(){ adminSwitchTo(a.uid); });
+    btns.appendChild(b3);
+
+    row.appendChild(btns);
+    list.appendChild(row);
+  });
+}
+
+function adminSwitchTo(uid){
+  const a = DB.accounts[String(uid)];
+  if(!a) return;
+  if(a.banned){ toast('该账号已被封禁，无法进入', true); return; }
+  closeAllDrawers();
+  doEnter(a, true);
+  toast('已切换为「' + a.name + '」');
+}
+
+/* =====================================================================
+   15. 进入 / 退出
+   ===================================================================== */
+function doEnter(acct, isSwitch){
+  ME = acct;
+  if(typeof ME.skin !== 'string' || !ME.skin || !SKIN_MAP[ME.skin]) ME.skin = 'default';
+  ME_PUB = acctPublic(ME);
+
+  setSession(ME.uid);
+  closeAllDrawers();
+  clearChatUI();
+
+  // 重置角色位置
+  loadMePosition();
+
+  $('#auth').style.display = 'none';
+  $('#game').style.display = 'block';
+
+  if(!renderer){
+    const ok = initThree();
+    if(ok) animate();
+  }
+  onResize();
+  syncMe();
+  renderSkinGrid();
+  if(ME.uid === ADMIN_UID) renderAdminPanel();
+
+  Net.players.clear();
+  avatars.forEach(function(a, uid){ removeAvatar(uid); });
+
+  netStatus('正在接入广场…', 'warn');
+  Net.ready = false; Net.connecting = false; Net.mode = 'offline';
+  if(Net.peer){ try{ Net.peer.destroy(); }catch(e){} Net.peer = null; }
+  clearInterval(hostTimer);
+  startNet();
+  startSyncLoop();
+
+  pushChatLine({ sys:true, text:'欢迎来到冲奖王朝：2024 广场，' + ME.name + '。' });
+}
+
+function loadMePosition(){
+  const a = Math.random() * Math.PI * 2;
+  const r = 6 + Math.random() * 6;
+  me.x = Math.cos(a) * r;
+  me.z = Math.sin(a) * r;
+  me.y = 0; me.vy = 0;
+  me.ry = Math.atan2(-me.x, -me.z);
+  me.anim = 'idle';
+  me.emote = null;
+}
+
+let doLogout = function(msg){
+  ME = null; ME_PUB = null;
+  clearSession();
+  clearInterval(syncTimer);
+  clearInterval(hostTimer);
+  if(typeof closeEmotePanel === 'function') closeEmotePanel();
+  closeAllDrawers();
+  stopNet();
+  avatars.forEach(function(a, uid){ removeAvatar(uid); });
+  avatars.clear();
+  Net.players.clear();
+  if(msg) toast(msg, true);
+  $('#game').style.display = 'none';
+  $('#auth').style.display = 'flex';
+  $('#loginPass').value = '';
+  hideMsg('#loginMsg');
+};
+
+function stopNet(){
+  if(connectTimer){ clearTimeout(connectTimer); connectTimer = null; }
+  connectAttempts = 0;
+  Net.conns.forEach(function(c){ try{ c.close(); }catch(e){} });
+  Net.conns.clear();
+  Net.uidByPeer.clear();
+  if(Net.hostConn){ try{ Net.hostConn.close(); }catch(e){} Net.hostConn = null; }
+  if(Net.peer){ try{ Net.peer.destroy(); }catch(e){} Net.peer = null; }
+  Net.ready = false; Net.connecting = false; Net.mode = 'offline'; Net.peerOpen = false;
+  clearInterval(hostTimer);
+}
+
+function clearChatUI(){ $('#chatList').innerHTML = ''; }
+
+/* =====================================================================
+   16. 认证 UI
+   ===================================================================== */
+let authMode = 'login';
+$('#tabLogin').addEventListener('click', function(){ setAuthMode('login'); });
+$('#tabReg').addEventListener('click', function(){ setAuthMode('reg'); });
+
+function setAuthMode(m){
+  authMode = m;
+  const isLogin = (m === 'login');
+  $('#tabLogin').className = isLogin ? 'on' : '';
+  $('#tabReg').className = isLogin ? '' : 'on';
+  $('#tabLogin').setAttribute('aria-selected', isLogin ? 'true' : 'false');
+  $('#tabReg').setAttribute('aria-selected', isLogin ? 'false' : 'true');
+  $('#loginForm').style.display = isLogin ? '' : 'none';
+  $('#regForm').style.display = isLogin ? 'none' : '';
+  hideMsg('#loginMsg'); hideMsg('#regMsg');
+}
+
+$('#loginForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  const uidRaw = $('#loginUid').value.trim();
+  const pass = $('#loginPass').value;
+  if(!/^\d+$/.test(uidRaw)){ showMsg('#loginMsg', '请输入数字 UID', 'err'); return; }
+  const acc = DB.accounts[uidRaw];
+  if(!acc){ showMsg('#loginMsg', 'UID ' + uidRaw + ' 不存在，请先注册', 'err'); return; }
+  if(acc.pass !== hashPass(pass) && acc.pass !== pass){ showMsg('#loginMsg', '密码错误', 'err'); return; }
+  if(acc.pass === pass && acc.pass !== hashPass(pass)){ acc.pass = hashPass(pass); saveDB(); }
+  if(acc.banned){ showMsg('#loginMsg', '该账号已被封禁', 'err'); return; }
+  doEnter(acc, false);
+});
+
+$('#regForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  const name = $('#regName').value.trim();
+  const p1 = $('#regPass').value;
+  const p2 = $('#regPass2').value;
+  if(name.length < 2){ showMsg('#regMsg', '昵称至少 2 个字符', 'err'); return; }
+  if(name.length > 14){ showMsg('#regMsg', '昵称最多 14 个字符', 'err'); return; }
+  if(p1.length < 6){ showMsg('#regMsg', '密码至少 6 位', 'err'); return; }
+  if(p1 !== p2){ showMsg('#regMsg', '两次输入的密码不一致', 'err'); return; }
+  showMsg('#regMsg', '正在创建账号…', 'info');
+  netRegister(name, hashPass(p1), function(uid, err){
+    if(uid == null){ showMsg('#regMsg', err || '注册失败', 'err'); return; }
+    showMsg('#regMsg', '注册成功，UID ' + uid + '，正在进入广场…', 'ok');
+    const acc = DB.accounts[String(uid)];
+    setTimeout(function(){ doEnter(acc, false); }, 420);
+  });
+});
+
+$('#btnLogout').addEventListener('click', function(){ doLogout('已退出登录'); });
+
+/* ---------- 抽屉开关 ---------- */
+$('#btnWardrobe').addEventListener('click', function(){
+  const d = $('#wardrobe');
+  if(d.classList.contains('open')) closeDrawer('wardrobe');
+  else { closeDrawer('admin'); renderSkinGrid(); openDrawer('wardrobe'); }
+});
+$('#btnAdmin').addEventListener('click', function(){
+  const d = $('#admin');
+  if(d.classList.contains('open')) closeDrawer('admin');
+  else { closeDrawer('wardrobe'); renderAdminPanel(); openDrawer('admin'); }
+});
+$$('[data-close]').forEach(function(b){
+  b.addEventListener('click', function(){ closeDrawer(b.getAttribute('data-close')); });
+});
+
+/* ---------- 头像上传 ---------- */
+$('#btnPickAv').addEventListener('click', function(){ $('#avFile').click(); });
+$('#avFile').addEventListener('change', function(){
+  const f = this.files && this.files[0];
+  if(!f) return;
+  if(!/^image\//.test(f.type)){ toast('请选择图片文件', true); return; }
+  const fr = new FileReader();
+  fr.onload = function(){
+    const img = new Image();
+    img.onload = function(){
+      const S = 160;
+      const cv = document.createElement('canvas');
+      cv.width = S; cv.height = S;
+      const g = cv.getContext('2d');
+      const side = Math.min(img.width, img.height);
+      g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
+      const data = cv.toDataURL('image/jpeg', 0.82);
+      ME.avatar = data;
+      saveDB();
+      syncMe();
+      if(ME_PUB) ME_PUB.avatar = data;
+      broadcastIfHost();
+      toast('头像已更新');
+    };
+    img.onerror = function(){ toast('图片读取失败', true); };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(f);
+  this.value = '';
+});
+$('#btnClearAv').addEventListener('click', function(){
+  ME.avatar = '';
+  saveDB();
+  syncMe();
+  broadcastIfHost('profile');
+  toast('头像已清除');
+});
+function broadcastIfHost(){
+  if(Net.mode === 'host'){ broadcastAccounts(); }
+  else if(Net.mode === 'client' && Net.hostConn && Net.hostConn.open){
+    // 让主机知道资料变化（走 admin 通道在非管理员下会被拒，这里用 hello 重发）
+    try { Net.hostConn.send({ t:'hello', uid: ME.uid }); } catch(e){}
+  }
+}
+
+/* ---------- 昵称 ---------- */
+$('#btnSaveName').addEventListener('click', function(){
+  const v = $('#nameInput').value.trim();
+  if(v.length < 2 || v.length > 14){ toast('昵称需要 2-14 个字符', true); return; }
+  let dup = false;
+  Object.keys(DB.accounts).forEach(function(k){
+    if(Number(k) !== ME.uid && DB.accounts[k].name === v) dup = true;
+  });
+  if(dup){ toast('昵称已被占用', true); return; }
+  ME.name = v;
+  saveDB();
+  syncMe();
+  broadcastIfHost();
+  toast('昵称已改为「' + v + '」');
+});
+
+/* ---------- 管理面板事件 ---------- */
+$('#admCreate').addEventListener('click', function(){
+  const n = $('#admNewName').value.trim();
+  const p = $('#admNewPass').value;
+  if(n.length < 2){ toast('昵称至少 2 个字符', true); return; }
+  if(p.length < 6){ toast('密码至少 6 位', true); return; }
+  let dup = false;
+  Object.keys(DB.accounts).forEach(function(k){ if(DB.accounts[k].name === n) dup = true; });
+  if(dup){ toast('昵称已被占用', true); return; }
+  netAdmin('create', { name:n, pass:hashPass(p) });
+  $('#admNewName').value = ''; $('#admNewPass').value = '';
+  toast('账号已创建');
+  setTimeout(renderAdminPanel, 300);
+});
+$('#admGrant').addEventListener('click', function(){
+  const uid = Number($('#admSkinUid').value);
+  const skin = $('#admSkinId').value;
+  if(!SKIN_MAP[skin]) return;
+  netAdmin('grantSkin', { uid:uid, skin:skin });
+  toast('已发送「' + skinOf(skin).name + '」给 UID ' + uid);
+  setTimeout(renderAdminPanel, 300);
+});
+
+/* ---------- 动作 ---------- */
+const EMOTES = [
+  { id:'wave',  name:'挥手' },
+  { id:'dance', name:'跳舞' },
+  { id:'spin',  name:'转圈' },
+  { id:'sit',   name:'坐下' }
+];
+let emotePanel = null, emotePanelTimer = null;
+function closeEmotePanel(){
+  if(emotePanel){ emotePanel.remove(); emotePanel = null; }
+  clearTimeout(emotePanelTimer);
+}
+$('#btnEmote').addEventListener('click', function(){
+  if(emotePanel){ closeEmotePanel(); return; }
+  closeAllDrawers();
+  emotePanel = document.createElement('div');
+  emotePanel.className = 'panel';
+  emotePanel.style.cssText = 'position:absolute;right:14px;top:104px;padding:10px;display:flex;flex-direction:column;gap:6px;z-index:32';
+  EMOTES.forEach(function(e){
+    const b = document.createElement('button');
+    b.className = 'btn btn-sm';
+    b.textContent = e.name;
+    b.addEventListener('click', function(){
+      me.emote = e.id;
+      me.emoteT = 3.2;
+      const a = avatars.get(ME.uid);
+      if(a){ a.emoteT = 3.2; }
+      closeEmotePanel();
+      toast('动作：' + e.name);
+    });
+    emotePanel.appendChild(b);
+  });
+  $('#game').appendChild(emotePanel);
+  clearTimeout(emotePanelTimer);
+  emotePanelTimer = setTimeout(closeEmotePanel, 6000);
+});
+
+/* ---------- 聊天 ---------- */
+$('#btnSend').addEventListener('click', sendChat);
+$('#chatInput').addEventListener('keydown', function(e){
+  if(e.key === 'Enter'){ e.preventDefault(); sendChat(); }
+  e.stopPropagation();
+});
+function sendChat(){
+  const el = $('#chatInput');
+  const v = el.value.trim();
+  if(!v) return;
+  if(ME.muted){ toast('你已被禁言，无法发言', true); return; }
+  el.value = '';
+  netSendChat(v);
+}
+
+/* =====================================================================
+   17. 输入
+   ===================================================================== */
+window.addEventListener('keydown', function(e){
+  if($('#game').style.display === 'none') return;
+  const tag = (e.target && e.target.tagName) || '';
+  if(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  keys[e.code] = true;
+  if(e.code === 'Space'){ e.preventDefault(); doJump(); }
+});
+window.addEventListener('keyup', function(e){ keys[e.code] = false; });
+
+/* ---------- 桌面：拖动旋转视角 ---------- */
+let dragging = false, lastX = 0, lastY = 0;
+$('#gl').addEventListener('mousedown', function(e){
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  $('#gl').style.cursor = 'grabbing';
+});
+window.addEventListener('mousemove', function(e){
+  if(!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  cam.yaw -= dx * 0.0055;
+  cam.pitch = Math.max(0.06, Math.min(1.3, cam.pitch + dy * 0.0042));
+});
+window.addEventListener('mouseup', function(){
+  dragging = false;
+  if($('#gl')) $('#gl').style.cursor = 'grab';
+});
+$('#gl').addEventListener('wheel', function(e){
+  e.preventDefault();
+  cam.dist = Math.max(5, Math.min(30, cam.dist + e.deltaY * 0.012));
+}, { passive:false });
+
+/* ---------- 触屏：左半屏摇杆，右半屏转视角 ---------- */
+const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+if(isTouch) document.body.classList.add('is-touch');
+
+(function setupTouch(){
+  const zone = $('#stickZone');
+  const base = $('#stickBase');
+  const knob = $('#stickKnob');
+  const jump = $('#jumpBtn');
+
+  let stickId = null, sCX = 0, sCY = 0;
+  let lookId = null, lX = 0, lY = 0;
+
+  function isInStickZone(x, y){
+    return x < window.innerWidth * 0.46 && y > window.innerHeight * 0.42;
+  }
+
+  function onStart(e){
+    if($('#game').style.display === 'none') return;
+    for(let i = 0; i < e.changedTouches.length; i++){
+      const t = e.changedTouches[i];
+      if(stickId === null && isInStickZone(t.clientX, t.clientY)){
+        stickId = t.identifier;
+        sCX = t.clientX; sCY = t.clientY;
+        base.style.display = 'block'; knob.style.display = 'block';
+        const R = 62;
+        base.style.left = (sCX - R) + 'px';
+        base.style.bottom = (window.innerHeight - sCY - R) + 'px';
+        knob.style.left = (sCX - 28) + 'px';
+        knob.style.bottom = (window.innerHeight - sCY - 28) + 'px';
+        stick.active = true; stick.dx = 0; stick.dy = 0; stick.mag = 0;
+      } else if(lookId === null){
+        lookId = t.identifier;
+        lX = t.clientX; lY = t.clientY;
+      }
+    }
+  }
+
+  function onMove(e){
+    if($('#game').style.display === 'none') return;
+    for(let i = 0; i < e.changedTouches.length; i++){
+      const t = e.changedTouches[i];
+      if(t.identifier === stickId){
+        let dx = t.clientX - sCX, dy = t.clientY - sCY;
+        const R = 58;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        const k = d > R ? R / d : 1;
+        const kx = dx * k, ky = dy * k;
+        knob.style.left = (sCX + kx - 28) + 'px';
+        knob.style.bottom = (window.innerHeight - (sCY + ky) - 28) + 'px';
+        stick.dx = Math.max(-1, Math.min(1, kx / R));
+        stick.dy = Math.max(-1, Math.min(1, ky / R));
+        stick.mag = Math.min(1, d / R);
+      } else if(t.identifier === lookId){
+        const dx = t.clientX - lX, dy = t.clientY - lY;
+        lX = t.clientX; lY = t.clientY;
+        cam.yaw -= dx * 0.0062;
+        cam.pitch = Math.max(0.06, Math.min(1.3, cam.pitch + dy * 0.0048));
+      }
+    }
+    e.preventDefault();
+  }
+
+  function onEnd(e){
+    for(let i = 0; i < e.changedTouches.length; i++){
+      const t = e.changedTouches[i];
+      if(t.identifier === stickId){
+        stickId = null;
+        stick.active = false; stick.dx = 0; stick.dy = 0; stick.mag = 0;
+        base.style.display = 'none'; knob.style.display = 'none';
+      } else if(t.identifier === lookId){
+        lookId = null;
+      }
+    }
+  }
+
+  zone.addEventListener('touchstart', onStart, { passive:false });
+  zone.addEventListener('touchmove', onMove, { passive:false });
+  zone.addEventListener('touchend', onEnd, { passive:false });
+  zone.addEventListener('touchcancel', onEnd, { passive:false });
+
+  // 摇杆区外的转视角（在画布上）
+  $('#gl').addEventListener('touchstart', function(e){
+    if($('#game').style.display === 'none') return;
+    for(let i = 0; i < e.changedTouches.length; i++){
+      const t = e.changedTouches[i];
+      if(lookId === null){ lookId = t.identifier; lX = t.clientX; lY = t.clientY; }
+    }
+  }, { passive:true });
+  $('#gl').addEventListener('touchmove', function(e){
+    for(let i = 0; i < e.changedTouches.length; i++){
+      const t = e.changedTouches[i];
+      if(t.identifier === lookId){
+        const dx = t.clientX - lX, dy = t.clientY - lY;
+        lX = t.clientX; lY = t.clientY;
+        cam.yaw -= dx * 0.0062;
+        cam.pitch = Math.max(0.06, Math.min(1.3, cam.pitch + dy * 0.0048));
+      }
+    }
+    e.preventDefault();
+  }, { passive:false });
+  $('#gl').addEventListener('touchend', function(e){
+    for(let i = 0; i < e.changedTouches.length; i++){
+      if(e.changedTouches[i].identifier === lookId) lookId = null;
+    }
+  }, { passive:true });
+
+  jump.addEventListener('touchstart', function(e){ e.preventDefault(); doJump(); }, { passive:false });
+  jump.addEventListener('click', function(e){ e.preventDefault(); doJump(); });
+})();
+
+/* =====================================================================
+   18. 网络回调接线
+   ===================================================================== */
+NET_CALLBACKS.onWorld = function(list){
+  if(!ME_PUB) return;
+  if(renderer && scene) syncAvatars(list);
+  refreshOnlineText();
+  if(ME.uid === ADMIN_UID && $('#admin').classList.contains('open')) renderAdminPanel();
+};
+NET_CALLBACKS.onChat = function(item){ pushChatLine(item); };
+NET_CALLBACKS.onAccounts = function(){ refreshAllAccountUI(); };
+NET_CALLBACKS.onStatus = function(){};
+
+function refreshAllAccountUI(){
+  if(!ME) return;
+  // 账号被改（例如被封禁、昵称变更）时同步自己
+  const fresh = DB.accounts[String(ME.uid)];
+  if(fresh){
+    ME = fresh;
+    if(ME.banned){ doLogout('你的账号已被封禁'); return; }
+    if(!ME.skin || !SKIN_MAP[ME.skin]) ME.skin = 'default';
+    syncMe();
+    renderSkinGrid();
+  }
+  if(ME.uid === ADMIN_UID && $('#admin').classList.contains('open')) renderAdminPanel();
+}
+
+/* 主机定期把 hostAdmin 的本地调用也广播 */
+const _rawNetAdmin = netAdmin;
+
+/* =====================================================================
+   19. 启动
+   ===================================================================== */
+function boot(){
+  loadDB();
+  hideBoot();
+
+  // 自动登录上一次会话
+  let sess = null;
+  try { sess = JSON.parse(localStorage.getItem(LS_SESS) || 'null'); } catch(e){}
+  if(sess && sess.uid != null){
+    const a = DB.accounts[String(sess.uid)];
+    if(a && !a.banned){ doEnter(a, false); return; }
+  }
+  setAuthMode('login');
+}
+
+function hideBoot(){
+  const s = $('#splash');
+  s.classList.add('gone');
+  setTimeout(function(){ s.style.display = 'none'; }, 520);
+}
+
+window.addEventListener('load', function(){
+  setTimeout(boot, 260);
+});
+
+// 保险：即使 load 事件已经过去
+if(document.readyState === 'complete'){ setTimeout(boot, 260); }
+
+})();
+</script>
+</body>
+</html>
