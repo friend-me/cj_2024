@@ -1,9 +1,48 @@
 import { PET_INFO, SEED_COST, OYSTER_COST, systems } from './systems.js';
-import { auth } from './auth.js';
+import { auth, GENDERS } from './auth.js';
 
 // HUD (RP counter / zone banner / E prompt) + modal panels (shop, menu, home, tank).
 
 const $ = (id) => document.getElementById(id);
+
+// 极简 Markdown → HTML（先转义，再做行内/块级替换）。仅供个人简介预览用。
+function renderMd(src) {
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const inline = (s) => {
+    s = esc(s);
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return s;
+  };
+  const lines = String(src || '').replace(/\r/g, '').split('\n');
+  const out = [];
+  let list = null;
+  const flush = () => {
+    if (!list) return;
+    out.push((list.ordered ? '<ol>' : '<ul>') + list.items.join('') + (list.ordered ? '</ol>' : '</ul>'));
+    list = null;
+  };
+  for (const raw of lines) {
+    if (/^###\s+/.test(raw)) { flush(); out.push('<h3>' + inline(raw.replace(/^###\s+/, '')) + '</h3>'); continue; }
+    if (/^##\s+/.test(raw)) { flush(); out.push('<h2>' + inline(raw.replace(/^##\s+/, '')) + '</h2>'); continue; }
+    if (/^#\s+/.test(raw)) { flush(); out.push('<h1>' + inline(raw.replace(/^#\s+/, '')) + '</h1>'); continue; }
+    const ul = /^[-*]\s+/.exec(raw);
+    const ol = /^\d+\.\s+/.exec(raw);
+    if (ul || ol) {
+      const ordered = !!ol;
+      if (!list || list.ordered !== ordered) flush();
+      if (!list) list = { ordered, items: [] };
+      list.items.push('<li>' + inline(raw.replace(ul ? /^[-*]\s+/ : /^\d+\.\s+/, '')) + '</li>');
+      continue;
+    }
+    flush();
+    out.push(raw.trim() === '' ? '' : '<p>' + inline(raw) + '</p>');
+  }
+  flush();
+  return out.join('\n');
+}
 
 export class UI {
   constructor({ onBuySeed, onEat, onSleep, onOyster, onGoHome, onVisit, onRelease, onExitRoom }) {
@@ -266,30 +305,126 @@ export class UI {
       this.toast('还没有登录');
       return;
     }
-    this.openModal('我的资料', (body) => {
+    this.openModal('我的资料', (body, ui) => {
+      const how = { phone: '手机号注册', email: '邮箱注册', github: 'GitHub 注册', system: '系统自带' }[p.method] || p.method;
       const info = document.createElement('p');
       info.className = 'm-note';
-      const how = { phone: '手机号注册', email: '邮箱注册', github: 'GitHub 注册', system: '系统自带' }[p.method] || p.method;
-      info.textContent = `UID ${p.uid}${p.admin ? '（系统管理员）' : ''} · ${how}`;
-      const input = document.createElement('input');
-      input.className = 'm-input';
-      input.maxLength = 12;
-      input.value = p.nickname;
-      body.append(info, input);
-      this.row(body, '保存昵称', '', () => {
-        const r = auth.setNickname(input.value);
-        if (!r.ok) {
-          this.toast(r.msg);
-          return;
-        }
-        this.closeModal();
-        this.toast(`昵称已改为「${r.profile.nickname}」`);
-        this.onProfile?.();
+      info.textContent = `UID ${p.uid}${p.admin ? '（系统管理员）' : ''} · ${how} · 性别：${GENDERS[p.gender] || '不显示'}`;
+      body.append(info);
+
+      // 昵称
+      const nickLabel = document.createElement('div');
+      nickLabel.className = 'm-label';
+      nickLabel.textContent = '昵称';
+      const nick = document.createElement('input');
+      nick.className = 'm-input';
+      nick.maxLength = 12;
+      nick.value = p.nickname;
+      body.append(nickLabel, nick);
+      ui.row(body, '保存昵称', '', () => {
+        const r = auth.setNickname(nick.value);
+        if (!r.ok) return ui.toast(r.msg);
+        ui.toast(`昵称已改为「${r.profile.nickname}」`);
+        ui.onProfile?.();
       });
-      this.row(body, '退出登录', '', () => {
+
+      // 性别
+      const genderLabel = document.createElement('div');
+      genderLabel.className = 'm-label';
+      genderLabel.textContent = '性别';
+      const seg = document.createElement('div');
+      seg.className = 'm-seg';
+      let curGender = p.gender || 'hidden';
+      const opts = ['male', 'female', 'other', 'hidden'];
+      const btns = opts.map((g) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = GENDERS[g];
+        if (g === curGender) b.classList.add('on');
+        b.addEventListener('click', () => {
+          const r = auth.setGender(g);
+          if (!r.ok) return ui.toast(r.msg);
+          curGender = g;
+          btns.forEach((x) => x.classList.remove('on'));
+          b.classList.add('on');
+          info.textContent = `UID ${p.uid}${p.admin ? '（系统管理员）' : ''} · ${how} · 性别：${GENDERS[g]}`;
+          ui.toast(`性别已设为「${GENDERS[g]}」`);
+        });
+        seg.appendChild(b);
+        return b;
+      });
+      body.append(genderLabel, seg);
+
+      // 简介
+      const bioLabel = document.createElement('div');
+      bioLabel.className = 'm-label';
+      bioLabel.textContent = '个人简介';
+      const fmtSeg = document.createElement('div');
+      fmtSeg.className = 'm-seg';
+      let curType = p.bioType === 'md' ? 'md' : 'text';
+      const fmtBtns = [];
+      const fmtBuild = () => {
+        fmtSeg.innerHTML = '';
+        const items = [['text', '纯文本'], ['md', 'Markdown']];
+        for (const [v, label] of items) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = label;
+          if (v === curType) b.classList.add('on');
+          b.addEventListener('click', () => {
+            curType = v;
+            fmtBtns.forEach((x) => x.classList.toggle('on', x.dataset.fmt === v));
+            drawPreview();
+          });
+          b.dataset.fmt = v;
+          fmtBtns.push(b);
+          fmtSeg.appendChild(b);
+        }
+      };
+      body.append(bioLabel, fmtSeg);
+
+      const bio = document.createElement('textarea');
+      bio.className = 'm-bio';
+      bio.maxLength = 500;
+      bio.value = p.bio || '';
+      bio.placeholder = '写点自我介绍吧（最多 500 字）';
+      const counter = document.createElement('div');
+      counter.className = 'm-counter';
+      const updCounter = () => (counter.textContent = `${bio.value.length} / 500`);
+      bio.addEventListener('input', () => { updCounter(); drawPreview(); });
+
+      const previewWrap = document.createElement('div');
+      const drawPreview = () => {
+        previewWrap.innerHTML = '';
+        if (!bio.value.trim()) return;
+        if (curType === 'md') {
+          const box = document.createElement('div');
+          box.className = 'm-bio-preview md';
+          box.innerHTML = renderMd(bio.value);
+          previewWrap.append(box);
+        } else {
+          const box = document.createElement('div');
+          box.className = 'm-bio-preview';
+          box.textContent = bio.value;
+          previewWrap.append(box);
+        }
+      };
+      body.append(bio, counter, previewWrap);
+      fmtBuild();
+      updCounter();
+      drawPreview();
+
+      ui.row(body, '保存简介', '', () => {
+        const r = auth.setBio(bio.value, curType);
+        if (!r.ok) return ui.toast(r.msg);
+        ui.toast('简介已保存');
+        drawPreview();
+      });
+
+      ui.row(body, '退出登录', '', () => {
         auth.logout();
-        this.closeModal();
-        this.onLogout?.();
+        ui.closeModal();
+        ui.onLogout?.();
       }, 'danger');
     });
   }

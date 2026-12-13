@@ -261,9 +261,7 @@ function updateHud() {
 
 function showStart(again) {
   $('btnStart').textContent = again ? '点击继续' : '点击进入';
-  $('startTips').textContent = app.freeLook
-    ? '移动鼠标 视角 · WASD / 方向键 移动 · 空格 跳跃 · E 互动 · Esc 暂停'
-    : '鼠标移动视角 · WASD / 方向键 移动 · 空格 跳跃 · E 互动';
+  $('startTips').textContent = 'WASD / 方向键 移动 · 空格 跳跃 · E 互动 · Shift 奔跑 · Esc 暂停';
   startOverlay.classList.remove('hidden');
   app.paused = true;
 }
@@ -274,24 +272,11 @@ $('btnStartSkins').addEventListener('click', openSkins);
 $('btnStart').addEventListener('click', () => {
   startOverlay.classList.add('hidden');
   app.paused = false;
-  if (!isTouch) input.requestLock();
-  setTimeout(() => {
-    if (!input.locked && app.screen === 'lobby' && !app.paused) {
-      app.freeLook = true;
-      input.freeLook = true;
-    }
-  }, 700);
 });
 
-input.onLockChange = (locked, error) => {
-  if (error) {
-    app.freeLook = true;
-    input.freeLook = true;
-    return;
-  }
-  if (locked || isTouch || app.screen !== 'lobby' || app.freeLook) return;
-  showStart(true);
-};
+// 2.5D 视角：不再用指针锁定 / 鼠标看视角。鼠标完全解放，只用于点 UI 和（皮肤界面）拖动。
+// 相机固定俯角跟随角色，方向键/WASD 相对屏幕移动。
+input.onLockChange = null;
 
 input.onKeyDown = (e) => {
   if (!app.authed) return; // 登录页输入框里的按键不触发游戏快捷键
@@ -307,8 +292,13 @@ input.onKeyDown = (e) => {
       ui.closeModal();
     } else if (app.screen === 'skin') {
       closeSkins();
-    } else if (app.freeLook && !app.paused) {
-      showStart(true);
+    } else if (app.screen === 'lobby') {
+      if (app.paused) {
+        startOverlay.classList.add('hidden');
+        app.paused = false;
+      } else {
+        showStart(true);
+      }
     }
   } else if (e.code === 'Space' && oyster.active) {
     oyster.press();

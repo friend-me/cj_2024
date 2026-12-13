@@ -35,7 +35,6 @@
       <span><b>W A S D</b> / 方向键 移动</span>
       <span><b>空格</b> 跳跃</span>
       <span><b>E</b> 互动</span>
-      <span><b>鼠标</b> 视角</span>
       <span><b>Shift</b> 奔跑</span>
     </div>
     <div id="zoneBanner"></div>
@@ -52,13 +51,11 @@
         <button id="authTabRegister" class="auth-tab" type="button">注册</button>
       </div>
       <div id="authMethods" class="auth-methods">
-        <button class="auth-method" type="button" data-method="oic">💻 oi-coding</button>
-        <button class="auth-method" type="button" data-method="hexoj">🟩 HexOJ</button>
+        <button class="auth-method" type="button" data-method="uid">#️⃣ UID</button>
         <button class="auth-method" type="button" data-method="phone">📱 手机号</button>
         <button class="auth-method" type="button" data-method="email">✉️ 邮箱</button>
       </div>
-      <div id="authPriority" class="auth-priority hidden"></div>
-      <input id="authAccount" class="auth-input" type="text" placeholder="账号" autocomplete="username" />
+      <input id="authAccount" class="auth-input" type="text" placeholder="UID（数字）" autocomplete="username" />
       <input id="authPassword" class="auth-input" type="password" placeholder="密码（至少 6 位）" autocomplete="current-password" />
       <div id="authNicknameWrap" class="hidden full">
         <input id="authNickname" class="auth-input" type="text" placeholder="昵称（1~12 个字，之后随时能改）" maxlength="12" />
@@ -67,7 +64,7 @@
       <button id="authSubmit" class="btn-gold auth-submit" type="button">登 录</button>
       <button id="authGithub" class="btn-ghost auth-github" type="button">使用 GitHub 继续</button>
       <div class="auth-foot"><span id="authHint">还没有账号？</span><button id="authSwitch" class="auth-switch" type="button">去注册</button></div>
-      <div class="auth-note">UID 从 1 开始按注册顺序分配，0 号是系统管理员</div>
+      <div class="auth-note">用手机号或邮箱注册，系统自动分配 UID；之后可用 UID + 密码登录。0 号是系统管理员</div>
     </div>
   </div>
 
@@ -76,7 +73,7 @@
     <div class="start-card">
       <div class="start-kicker">CHONGJIANG DYNASTY · 2024</div>
       <h1>冲奖王朝：2024</h1>
-      <p id="startTips">鼠标移动视角 · WASD / 方向键 移动 · 空格 跳跃</p>
+      <p id="startTips">WASD / 方向键 移动 · 空格 跳跃 · E 互动 · Shift 奔跑</p>
       <div class="start-row">
         <button id="btnStart" class="btn-gold" type="button">点击进入</button>
         <button id="btnStartSkins" class="btn-ghost" type="button">选择皮肤</button>

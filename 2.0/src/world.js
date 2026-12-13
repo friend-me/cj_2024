@@ -10,8 +10,8 @@ import { toonMat, canvasTexture, roundRect, makeSky, labelSprite, rng, clamp, da
  * 仙境 (west) / 魔界·CCF领地 (east). Home interiors live on a floor at y=60.
  */
 
-const WALK = 3.2;
-const RUN = 5.6;
+const WALK = 3.6;
+const RUN = 6.3;
 const JUMP_V = 6.6;
 const GRAVITY = 18;
 const SENS = 0.0023;
@@ -172,7 +172,7 @@ export class World {
 
     this.player = { x: 0, y: 0, z: 8, vx: 0, vy: 0, vz: 0, yaw: Math.PI, grounded: true, coyote: 0, buffer: 0 };
     this.yaw = Math.PI;
-    this.pitch = 0.24;
+    this.pitch = 0.62; // 2.5D：固定俯角，相机像王者荣耀那样斜上方跟随
     this.dist = 5.6;
     this.distTarget = 5.6;
     this.camT = new THREE.Vector3(0, 1.25, 8);
@@ -1119,7 +1119,7 @@ export class World {
     this.player.vy = 0;
     this.player.yaw = Math.PI;
     this.yaw = Math.PI;
-    this.pitch = 0.32;
+    this.pitch = 0.5;
     this.distTarget = 4.0;
     this.ui.banner(this.zoneName());
     // 生态管宠物摆件
@@ -1210,12 +1210,8 @@ export class World {
     this.magicMix = damp(this.magicMix, inMagic ? 1 : 0, 2.2, dt);
     this.applyDayNight();
 
-    // 视角
-    const look = input.consumeLook();
-    if (active) {
-      this.yaw -= look.x * SENS;
-      this.pitch = clamp(this.pitch + look.y * SENS, this.area === 'world' ? -0.15 : 0.1, this.area === 'world' ? 1.15 : 1.2);
-    }
+    // 视角：2.5D 固定俯角，不跟随鼠标。仍消耗 look 增量，避免触屏拖拽攒着不消。
+    input.consumeLook();
 
     // 移动
     const wasSwim = this.swimming;

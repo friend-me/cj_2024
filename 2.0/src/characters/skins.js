@@ -129,17 +129,17 @@ function buildQZL(st) {
   crown.position.y = RIG.headR * 0.8;
   rig.head.add(crown);
 
-  // 光环：浮在头顶上方，倾斜约 30°，绕自身轴不停转动，环上写着 RP++
-  // 半径要小于头到肩的横向空隙，否则环会从身体里穿过去，看起来像套了个呼啦圈
-  const R = 0.5;
+  // 光环：围在身体胸口的大环，倾斜约 30°，绕自身轴不停转动，环上写着 RP++
+  // 半径远大于躯干和手臂宽度，所以不会穿到身体里，看起来像个套着身体的光环
+  const R = 0.8;
   const halo = new THREE.Group();
-  halo.position.y = RIG.hipY + RIG.torso + RIG.neckGap + RIG.headR * 2 + 0.17;
+  halo.position.y = RIG.hipY + 0.34;
   halo.rotation.z = 30 * DEG;
   rig.root.add(halo);
   const spin = new THREE.Group();
   halo.add(spin);
 
-  const ring = new THREE.Mesh(geo('qzlRing', () => new THREE.TorusGeometry(R, 0.023, 18, 200)), GOLD());
+  const ring = new THREE.Mesh(geo('qzlRing', () => new THREE.TorusGeometry(R, 0.027, 18, 220)), GOLD());
   ring.rotation.x = Math.PI / 2;
   spin.add(ring);
 
@@ -148,7 +148,7 @@ function buildQZL(st) {
     mesh.rotation.y = a; // face outward, so the text reads from outside the ring
     spin.add(mesh);
   };
-  const quadGeo = geo('qzlTextQuad', () => new THREE.PlaneGeometry(0.3, 0.1));
+  const quadGeo = geo('qzlTextQuad', () => new THREE.PlaneGeometry(0.46, 0.15));
   const textMat = mat('qzlText', () => new THREE.MeshBasicMaterial({ map: rpTexture(), transparent: true, depthWrite: false, toneMapped: false }));
   for (let i = 0; i < 3; i++) onRing(new THREE.Mesh(quadGeo, textMat), (i / 3) * TAU);
 
@@ -477,9 +477,10 @@ function scrapGeos() {
 }
 
 function paperMats() {
-  const tints = [0xfff6e0, 0xf3e9d2, 0xeef1f6];
+  // 撕裂者身体改成黄色调，纸片也跟着偏暖偏暗，避免在展示台上过曝成一片白
+  const tints = [0xf4e3b0, 0xe8d39a, 0xdfe6f0];
   return ['paperA', 'paperB', 'paperC'].map((key, i) =>
-    mat(key, () => toonMat(tints[i], { map: paperTexture(), side: THREE.DoubleSide, emissive: 0x8a7448, emissiveIntensity: 0.45 })),
+    mat(key, () => toonMat(tints[i], { map: paperTexture(), side: THREE.DoubleSide, emissive: 0x6a5418, emissiveIntensity: 0.1 })),
   );
 }
 
@@ -685,7 +686,7 @@ export const SKINS = [
     en: 'THE RIPPER',
     type: '普通',
     tagline: '撕裂的是纸，也是沉默。',
-    body: '#26213F',
+    body: '#DEA32C',
     accent: '#ffe3a0',
     labelY: 2.66,
     portrait: { y: 1.64, dist: 2.25, yaw: 0, pitch: 0.1 },

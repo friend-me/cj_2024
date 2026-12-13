@@ -10,17 +10,22 @@ export class AuthUI {
     this.onSuccess = onSuccess;
     this.onLogout = onLogout;
     this.mode = 'login';
-    this.method = 'oic'; // 默认推荐 oi-coding（注册有奖励）
+    this.method = 'uid'; // 默认 UID 登录
 
     for (const id of ['authTabLogin', 'authTabRegister']) {
       $(id).addEventListener('click', () => {
         this.mode = id === 'authTabLogin' ? 'login' : 'register';
+        // 注册不能用 UID（UID 是注册后分配的），切到注册时自动换成手机号
+        if (this.mode === 'register' && this.method === 'uid') this.method = 'phone';
         this.sync();
       });
     }
     for (const el of document.querySelectorAll('#authMethods .auth-method')) {
       el.addEventListener('click', () => {
-        this.method = el.dataset.method;
+        const m = el.dataset.method;
+        // 注册模式下 UID 不可选
+        if (this.mode === 'register' && m === 'uid') return;
+        this.method = m;
         this.sync();
       });
     }
@@ -65,18 +70,19 @@ export class AuthUI {
     $('authTabLogin').classList.toggle('on', this.mode === 'login');
     $('authTabRegister').classList.toggle('on', this.mode === 'register');
     for (const el of document.querySelectorAll('#authMethods .auth-method')) {
-      el.classList.toggle('on', el.dataset.method === this.method);
+      const m = el.dataset.method;
+      // 注册模式下 UID 不可选：灰掉并禁止点击外观
+      const disabled = this.mode === 'register' && m === 'uid';
+      el.classList.toggle('disabled', disabled);
+      el.classList.toggle('on', !disabled && m === this.method);
     }
     const info = METHODS[this.method];
     $('authAccount').placeholder = info.accountName;
-    const isOj = !info.local;
-    $('authPassword').placeholder = isOj ? `${info.label} 的密码` : '密码（至少 6 位）';
-    $('authNicknameWrap').classList.toggle('hidden', this.mode !== 'register' && isOj);
-    $('authSubmit').textContent = isOj ? `${info.label} 验证并进入` : this.mode === 'login' ? '登 录' : '注册并进入';
+    $('authPassword').placeholder = '密码（至少 6 位）';
+    $('authNicknameWrap').classList.toggle('hidden', this.mode !== 'register');
+    $('authSubmit').textContent = this.mode === 'login' ? '登 录' : '注册并进入';
     $('authHint').textContent = this.mode === 'login' ? '还没有账号？' : '已经有账号了？';
     $('authSwitch').textContent = this.mode === 'login' ? '去注册' : '去登录';
-    $('authPriority').classList.toggle('hidden', this.method !== 'oic');
-    $('authPriority').textContent = `⭐ 推荐：优先使用 oi-coding 注册，可送 ${METHODS.oic.bonus} 积分`;
     this.error('');
   }
 

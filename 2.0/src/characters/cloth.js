@@ -21,7 +21,7 @@ export class Cloth {
     material,
     anchor,
     pins,
-    capsule = { y0: -0.1, y1: 0.64, r: 0.1 },
+    capsule = { y0: -0.85, y1: 0.72, r: 0.12 },
   }) {
     this.cols = cols;
     this.rows = rows;
@@ -45,8 +45,10 @@ export class Cloth {
           _p.copy(pins[c]);
           this.free[i] = 0;
         } else {
-          const w = topWidth + (bottomWidth - topWidth) * v;
-          _p.set((u - 0.5) * w, -0.06 - v * length, -0.06 * v);
+          // 上窄下宽的喇叭口（非线性）+ 中间下沉的弧形下摆，避免"长方形/梯形"的板状披风
+          const w = topWidth + (bottomWidth - topWidth) * Math.pow(v, 1.45);
+          const hem = Math.sin(u * Math.PI); // 两侧 0、正中 1
+          _p.set((u - 0.5) * w, -0.06 - v * length - hem * 0.16 * v, -0.08 - 0.06 * v);
         }
         anchor.localToWorld(_p);
         this.pos[i * 3] = _p.x;
