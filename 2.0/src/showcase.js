@@ -287,10 +287,16 @@ export class Showcase {
     this.spot.shadow.camera.far = 20;
     this.rim = new THREE.DirectionalLight(0xffffff, 2.2);
     this.rim.position.set(-3, 4.5, -5);
-    s.add(this.spot, this.spot.target, this.rim, new THREE.HemisphereLight(0x5566aa, 0x0a0a14, 0.9));
-    const fill = new THREE.PointLight(0xffe6c0, 18, 12, 2);
-    fill.position.set(1.5, 2.2, 5);
-    s.add(fill);
+    this.hemi = new THREE.HemisphereLight(0x5566aa, 0x0a0a14, 0.9);
+    s.add(this.spot, this.spot.target, this.rim, this.hemi);
+    this.fill = new THREE.PointLight(0xffe6c0, 18, 12, 2);
+    this.fill.position.set(1.5, 2.2, 5);
+    s.add(this.fill);
+    // 展示台灯光基准强度：每个皮肤可用 def.stageLight 缩放（撕裂者纸片自发光高，压低灯光避免过曝）
+    this._spotBase = 420;
+    this._rimBase = 2.2;
+    this._hemiBase = 0.9;
+    this._fillBase = 18;
 
     this.turn = new THREE.Group(); // drag to spin the model
     this.turn.position.y = STAGE_Y;
@@ -337,7 +343,8 @@ export class Showcase {
 
   applyTheme() {
     const T = this.theme;
-    const cols = themeColors(getSkin(this.currentId));
+    const def = getSkin(this.currentId);
+    const cols = themeColors(def);
     for (const g of this.glowMats) g.mat.color.copy(T.glow).multiplyScalar(g.k);
     this.rim.color.copy(T.rim);
     this.pRim.color.copy(T.rim);
@@ -350,6 +357,12 @@ export class Showcase {
     u.horizon.value.copy(T.bottom);
     u.bottom.value.copy(T.top);
     this.scene.fog.color.copy(T.top);
+    // 按皮肤 stageLight 缩放展示台灯光（撕裂者自发光高，压低避免过曝）
+    const k = def.stageLight ?? 1;
+    this.spot.intensity = this._spotBase * k;
+    this.rim.intensity = this._rimBase * k;
+    this.hemi.intensity = this._hemiBase * k;
+    this.fill.intensity = this._fillBase * k;
   }
 
   /* ---------- public API ---------- */

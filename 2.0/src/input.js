@@ -18,6 +18,7 @@ export class Input {
     this._presses = new Set(); // one-shot key presses, drained with consumePress(code)
     this.locked = false; // pointer lock is active
     this.freeLook = false; // mouse-look without pointer lock (fallback mode)
+    this.dragLook = false; // 蛋仔派对式：按住鼠标拖动 canvas 转视角（由 main.js 在大厅时置 true）
     this.touchEnabled = true; // false while a screen other than the lobby owns touch input
     this.isTouch = window.matchMedia('(pointer: coarse)').matches;
     this.onLockChange = null; // (locked, error) => void
@@ -43,7 +44,7 @@ export class Input {
     window.addEventListener('blur', () => this.releaseAll());
 
     document.addEventListener('mousemove', (e) => {
-      if (!(this.locked || this.freeLook)) return;
+      if (!(this.locked || this.freeLook || this.dragLook)) return;
       this.look.x += e.movementX || 0;
       this.look.y += e.movementY || 0;
     });

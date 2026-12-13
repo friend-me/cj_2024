@@ -297,7 +297,7 @@ export class UI {
     });
   }
 
-  /* ---------- 我的资料 ---------- */
+  /* ---------- 我的资料（独立全屏界面） ---------- */
 
   profile() {
     const p = auth.profile;
@@ -305,128 +305,128 @@ export class UI {
       this.toast('还没有登录');
       return;
     }
-    this.openModal('我的资料', (body, ui) => {
-      const how = { phone: '手机号注册', email: '邮箱注册', github: 'GitHub 注册', system: '系统自带' }[p.method] || p.method;
-      const info = document.createElement('p');
-      info.className = 'm-note';
-      info.textContent = `UID ${p.uid}${p.admin ? '（系统管理员）' : ''} · ${how} · 性别：${GENDERS[p.gender] || '不显示'}`;
-      body.append(info);
+    const screen = $('profileScreen');
+    const avatar = $('profileAvatar');
+    const uidEl = $('profileUid');
+    const metaEl = $('profileMeta');
+    const nick = $('profileNick');
+    const genderSeg = $('profileGenderSeg');
+    const fmtSeg = $('profileFmtSeg');
+    const bio = $('profileBio');
+    const counter = $('profileCounter');
+    const preview = $('profilePreview');
 
-      // 昵称
-      const nickLabel = document.createElement('div');
-      nickLabel.className = 'm-label';
-      nickLabel.textContent = '昵称';
-      const nick = document.createElement('input');
-      nick.className = 'm-input';
-      nick.maxLength = 12;
-      nick.value = p.nickname;
-      body.append(nickLabel, nick);
-      ui.row(body, '保存昵称', '', () => {
-        const r = auth.setNickname(nick.value);
-        if (!r.ok) return ui.toast(r.msg);
-        ui.toast(`昵称已改为「${r.profile.nickname}」`);
-        ui.onProfile?.();
+    const how = { phone: '手机号注册', email: '邮箱注册', github: 'GitHub 注册', system: '系统自带' }[p.method] || p.method;
+    const avatarColor = (this.getEquippedColor && this.getEquippedColor()) || '#ffc53d';
+    avatar.textContent = (p.nickname || '?').slice(0, 1);
+    avatar.style.background = `radial-gradient(circle at 35% 30%, ${avatarColor}, rgba(0,0,0,0.3))`;
+    uidEl.textContent = `UID ${p.uid}${p.admin ? ' · 管理员' : ''}`;
+    metaEl.textContent = `${how}`;
+
+    nick.value = p.nickname;
+    bio.value = p.bio || '';
+
+    let curGender = p.gender || 'hidden';
+    let curType = p.bioType === 'md' ? 'md' : 'text';
+
+    const drawPreview = () => {
+      preview.innerHTML = '';
+      if (!bio.value.trim()) {
+        preview.textContent = '（空）';
+        preview.style.opacity = '0.4';
+        return;
+      }
+      preview.style.opacity = '1';
+      if (curType === 'md') {
+        preview.innerHTML = renderMd(bio.value);
+      } else {
+        preview.textContent = bio.value;
+      }
+    };
+    const updCounter = () => (counter.textContent = `${bio.value.length} / 500`);
+
+    // 性别分段按钮（每次打开重建，避免重复绑定）
+    genderSeg.innerHTML = '';
+    const gOpts = ['male', 'female', 'other', 'hidden'];
+    const gBtns = gOpts.map((g) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = GENDERS[g];
+      if (g === curGender) b.classList.add('on');
+      b.addEventListener('click', () => {
+        const r = auth.setGender(g);
+        if (!r.ok) return this.toast(r.msg);
+        curGender = g;
+        gBtns.forEach((x) => x.classList.remove('on'));
+        b.classList.add('on');
+        this.toast(`性别已设为「${GENDERS[g]}」`);
+        this.onProfile?.();
       });
+      genderSeg.appendChild(b);
+      return b;
+    });
 
-      // 性别
-      const genderLabel = document.createElement('div');
-      genderLabel.className = 'm-label';
-      genderLabel.textContent = '性别';
-      const seg = document.createElement('div');
-      seg.className = 'm-seg';
-      let curGender = p.gender || 'hidden';
-      const opts = ['male', 'female', 'other', 'hidden'];
-      const btns = opts.map((g) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = GENDERS[g];
-        if (g === curGender) b.classList.add('on');
-        b.addEventListener('click', () => {
-          const r = auth.setGender(g);
-          if (!r.ok) return ui.toast(r.msg);
-          curGender = g;
-          btns.forEach((x) => x.classList.remove('on'));
-          b.classList.add('on');
-          info.textContent = `UID ${p.uid}${p.admin ? '（系统管理员）' : ''} · ${how} · 性别：${GENDERS[g]}`;
-          ui.toast(`性别已设为「${GENDERS[g]}」`);
-        });
-        seg.appendChild(b);
-        return b;
-      });
-      body.append(genderLabel, seg);
-
-      // 简介
-      const bioLabel = document.createElement('div');
-      bioLabel.className = 'm-label';
-      bioLabel.textContent = '个人简介';
-      const fmtSeg = document.createElement('div');
-      fmtSeg.className = 'm-seg';
-      let curType = p.bioType === 'md' ? 'md' : 'text';
-      const fmtBtns = [];
-      const fmtBuild = () => {
-        fmtSeg.innerHTML = '';
-        const items = [['text', '纯文本'], ['md', 'Markdown']];
-        for (const [v, label] of items) {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.textContent = label;
-          if (v === curType) b.classList.add('on');
-          b.addEventListener('click', () => {
-            curType = v;
-            fmtBtns.forEach((x) => x.classList.toggle('on', x.dataset.fmt === v));
-            drawPreview();
-          });
-          b.dataset.fmt = v;
-          fmtBtns.push(b);
-          fmtSeg.appendChild(b);
-        }
-      };
-      body.append(bioLabel, fmtSeg);
-
-      const bio = document.createElement('textarea');
-      bio.className = 'm-bio';
-      bio.maxLength = 500;
-      bio.value = p.bio || '';
-      bio.placeholder = '写点自我介绍吧（最多 500 字）';
-      const counter = document.createElement('div');
-      counter.className = 'm-counter';
-      const updCounter = () => (counter.textContent = `${bio.value.length} / 500`);
-      bio.addEventListener('input', () => { updCounter(); drawPreview(); });
-
-      const previewWrap = document.createElement('div');
-      const drawPreview = () => {
-        previewWrap.innerHTML = '';
-        if (!bio.value.trim()) return;
-        if (curType === 'md') {
-          const box = document.createElement('div');
-          box.className = 'm-bio-preview md';
-          box.innerHTML = renderMd(bio.value);
-          previewWrap.append(box);
-        } else {
-          const box = document.createElement('div');
-          box.className = 'm-bio-preview';
-          box.textContent = bio.value;
-          previewWrap.append(box);
-        }
-      };
-      body.append(bio, counter, previewWrap);
-      fmtBuild();
-      updCounter();
-      drawPreview();
-
-      ui.row(body, '保存简介', '', () => {
-        const r = auth.setBio(bio.value, curType);
-        if (!r.ok) return ui.toast(r.msg);
-        ui.toast('简介已保存');
+    // 格式分段按钮（每次打开重建）
+    fmtSeg.innerHTML = '';
+    const fmtBtns = [];
+    for (const [v, label] of [['text', '纯文本'], ['md', 'Markdown']]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      if (v === curType) b.classList.add('on');
+      b.addEventListener('click', () => {
+        curType = v;
+        fmtBtns.forEach((x) => x.classList.toggle('on', x.dataset.fmt === v));
         drawPreview();
       });
+      b.dataset.fmt = v;
+      fmtBtns.push(b);
+      fmtSeg.appendChild(b);
+    }
 
-      ui.row(body, '退出登录', '', () => {
+    // textarea 输入只绑一次
+    if (!this._profileInited) {
+      this._profileInited = true;
+      bio.addEventListener('input', () => { updCounter(); drawPreview(); });
+      $('profileSave').addEventListener('click', () => {
+        const rn = auth.setNickname(nick.value);
+        if (!rn.ok) return this.toast(rn.msg);
+        const rb = auth.setBio(bio.value, curType);
+        if (!rb.ok) return this.toast(rb.msg);
+        avatar.textContent = (rn.profile.nickname || '?').slice(0, 1);
+        this.toast('已保存');
+        this.onProfile?.();
+      });
+      $('profileClose').addEventListener('click', () => this.closeProfile());
+      $('profileLogout').addEventListener('click', () => {
         auth.logout();
-        ui.closeModal();
-        ui.onLogout?.();
-      }, 'danger');
-    });
+        this.closeProfile();
+        this.onLogout?.();
+      });
+    }
+    updCounter();
+    drawPreview();
+
+    // 显示：暂停游戏，隐藏 HUD/手机控件
+    screen.classList.remove('hidden');
+    $('hud').classList.add('hidden');
+    $('mobile').classList.add('hidden');
+    this._profilePaused = true;
+  }
+
+  closeProfile() {
+    $('profileScreen').classList.add('hidden');
+    if (this._profilePaused) {
+      this._profilePaused = false;
+      $('hud').classList.remove('hidden');
+      if (window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 1)) {
+        $('mobile').classList.remove('hidden');
+      }
+    }
+  }
+
+  get profileOpen() {
+    return !$('profileScreen').classList.contains('hidden');
   }
 
   desk() {

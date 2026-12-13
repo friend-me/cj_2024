@@ -33,6 +33,7 @@
     </div>
     <div class="hud-bl" id="hudHints">
       <span><b>W A S D</b> / 方向键 移动</span>
+      <span><b>拖动</b> 转视角</span>
       <span><b>空格</b> 跳跃</span>
       <span><b>E</b> 互动</span>
       <span><b>Shift</b> 奔跑</span>
@@ -73,7 +74,7 @@
     <div class="start-card">
       <div class="start-kicker">CHONGJIANG DYNASTY · 2024</div>
       <h1>冲奖王朝：2024</h1>
-      <p id="startTips">WASD / 方向键 移动 · 空格 跳跃 · E 互动 · Shift 奔跑</p>
+      <p id="startTips">WASD 移动 · 按住鼠标拖动 转视角 · 空格 跳跃 · E 互动 · Shift 奔跑</p>
       <div class="start-row">
         <button id="btnStart" class="btn-gold" type="button">点击进入</button>
         <button id="btnStartSkins" class="btn-ghost" type="button">选择皮肤</button>
@@ -112,6 +113,39 @@
     <div class="modal-card">
       <header><h2 id="modalTitle">面板</h2><button id="modalClose" type="button">✕</button></header>
       <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- 个人主页（独立全屏） -->
+  <div id="profileScreen" class="layer hidden">
+    <div class="profile-card">
+      <header class="profile-top">
+        <h2>个人主页</h2>
+        <button id="profileClose" class="profile-close" type="button">✕</button>
+      </header>
+      <div class="profile-body">
+        <aside class="profile-side">
+          <div class="profile-avatar" id="profileAvatar"></div>
+          <div class="profile-uid" id="profileUid">UID 1</div>
+          <div class="profile-meta" id="profileMeta"></div>
+        </aside>
+        <section class="profile-edit">
+          <div class="m-label">昵称</div>
+          <input id="profileNick" class="m-input" type="text" maxlength="12" placeholder="1~12 个字" />
+          <div class="m-label">性别</div>
+          <div class="m-seg" id="profileGenderSeg"></div>
+          <div class="m-label">个人简介</div>
+          <div class="m-seg" id="profileFmtSeg"></div>
+          <textarea id="profileBio" class="m-bio" maxlength="500" placeholder="写点自我介绍吧（最多 500 字）"></textarea>
+          <div class="m-counter" id="profileCounter"></div>
+          <div class="m-label">预览</div>
+          <div class="profile-preview" id="profilePreview"></div>
+          <button id="profileSave" class="btn-gold profile-save" type="button">保存</button>
+        </section>
+      </div>
+      <footer class="profile-foot">
+        <button id="profileLogout" class="btn-ghost danger" type="button">退出登录</button>
+      </footer>
     </div>
   </div>
 

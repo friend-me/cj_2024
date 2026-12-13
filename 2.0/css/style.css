@@ -26,7 +26,8 @@ html, body {
 
 button { appearance: none; font-family: inherit; cursor: pointer; }
 
-#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: grab; }
+#gl.grabbing { cursor: grabbing; }
 
 .layer { position: fixed; inset: 0; pointer-events: none; }
 .hidden { display: none !important; }
@@ -730,6 +731,62 @@ kbd {
 .m-bio-preview ul,.m-bio-preview ol { margin: 4px 0 4px 18px; padding: 0; }
 .m-bio-preview code { background: rgba(255,255,255,0.08); padding: 0 4px; border-radius: 4px; font-size: 12px; }
 .m-counter { text-align: right; font-size: 11px; color: rgba(255,255,255,0.35); margin-top: 2px; }
+
+/* ================= 个人主页（独立全屏） ================= */
+#profileScreen { z-index: 30; pointer-events: auto; background: radial-gradient(120% 90% at 50% 20%, rgba(20,26,52,0.92), rgba(6,8,20,0.97)); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.profile-card {
+  width: min(860px, 100%);
+  max-height: 92vh;
+  display: flex; flex-direction: column;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(18,22,42,0.97), rgba(12,15,30,0.97));
+  border: 1px solid rgba(243,207,110,0.4);
+  box-shadow: 0 30px 80px rgba(0,0,0,0.55);
+  overflow: hidden;
+}
+.profile-top { display: flex; align-items: center; justify-content: space-between; padding: 16px 22px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.profile-top h2 { margin: 0; font-size: 22px; letter-spacing: 5px; color: var(--gold-1); }
+.profile-close {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08);
+  color: #fff; font-size: 15px;
+}
+.profile-close:hover { background: rgba(255,255,255,0.16); }
+.profile-body { display: flex; gap: 24px; padding: 20px 22px; overflow-y: auto; scrollbar-width: thin; }
+.profile-side { flex: 0 0 180px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.profile-avatar {
+  width: 96px; height: 96px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 38px; font-weight: 800; color: #fff;
+  border: 3px solid rgba(243,207,110,0.5);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  text-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+.profile-uid { font-size: 16px; font-weight: 700; color: var(--gold-1); letter-spacing: 2px; }
+.profile-meta { font-size: 12px; line-height: 1.7; color: rgba(255,255,255,0.55); text-align: center; }
+.profile-edit { flex: 1; min-width: 0; }
+.profile-edit .m-bio { min-height: 110px; }
+.profile-preview {
+  margin-top: 6px; min-height: 48px; padding: 10px 14px;
+  border-radius: 11px; border: 1px dashed rgba(243,207,110,0.3);
+  background: rgba(255,255,255,0.03);
+  font-size: 13px; line-height: 1.6; color: rgba(255,255,255,0.82);
+  white-space: pre-wrap; word-break: break-word;
+}
+.profile-preview h1,.profile-preview h2,.profile-preview h3 { margin: 6px 0 2px; color: var(--gold-1); }
+.profile-preview strong { color: var(--gold-1); }
+.profile-preview a { color: var(--gold-2); }
+.profile-preview ul,.profile-preview ol { margin: 4px 0 4px 18px; padding: 0; }
+.profile-preview code { background: rgba(255,255,255,0.08); padding: 0 4px; border-radius: 4px; font-size: 12px; }
+.profile-save { margin-top: 16px; width: 100%; height: 42px; font-size: 15px; letter-spacing: 3px; }
+.profile-foot { padding: 12px 22px 18px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: flex-end; }
+.profile-foot .danger { color: #ff8a8a; border-color: rgba(255,106,106,0.4); }
+.profile-foot .danger:hover { background: rgba(255,106,106,0.12); border-color: rgba(255,106,106,0.7); }
+@media (max-width: 640px) {
+  .profile-body { flex-direction: column; align-items: stretch; gap: 14px; }
+  .profile-side { flex-direction: row; justify-content: flex-start; gap: 16px; }
+  .profile-avatar { width: 64px; height: 64px; font-size: 26px; }
+}
 
 /* ================= 抓生蚝小游戏 ================= */
 #oysterWrap { z-index: 28; pointer-events: auto; background: rgba(3, 5, 14, 0.6); }

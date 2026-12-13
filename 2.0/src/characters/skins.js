@@ -477,10 +477,10 @@ function scrapGeos() {
 }
 
 function paperMats() {
-  // 撕裂者身体改成黄色调，纸片也跟着偏暖偏暗，避免在展示台上过曝成一片白
-  const tints = [0xf4e3b0, 0xe8d39a, 0xdfe6f0];
+  // 纸片自发光保持原样（0.45）；撕裂者在展示台上过曝的问题改由舞台灯单独调暗解决
+  const tints = [0xfff6e0, 0xf3e9d2, 0xeef1f6];
   return ['paperA', 'paperB', 'paperC'].map((key, i) =>
-    mat(key, () => toonMat(tints[i], { map: paperTexture(), side: THREE.DoubleSide, emissive: 0x6a5418, emissiveIntensity: 0.1 })),
+    mat(key, () => toonMat(tints[i], { map: paperTexture(), side: THREE.DoubleSide, emissive: 0x8a7448, emissiveIntensity: 0.45 })),
   );
 }
 
@@ -691,6 +691,7 @@ export const SKINS = [
     labelY: 2.66,
     portrait: { y: 1.64, dist: 2.25, yaw: 0, pitch: 0.1 },
     theme: { top: '#07050e', bottom: '#2c2150', rim: '#b89cff', glow: '#ffe3a0', portrait: '#352b5c' },
+    stageLight: 0.5, // 撕裂者纸片自发光高，展示台灯光单独压到一半，避免过曝
     build: buildCZY,
     idlePose: (p) => {
       p.lArmS = 0.4;

@@ -87,6 +87,7 @@ ui.onTankChange = () => {
   if (world.area !== 'world') world.refreshTank(world.area); // 放生后生态管同步更新
 };
 ui.setRp(systems.rp);
+ui.getEquippedColor = () => getSkin(app.equippedId).body;
 
 /* ---------- 登录 / 注册 ---------- */
 function updateProfileHud() {
@@ -185,6 +186,7 @@ function transition(swap) {
 }
 
 function enterSkinScreen() {
+  if (ui.profileOpen) ui.closeProfile();
   app.screen = 'skin';
   input.touchEnabled = false;
   input.exitLock();
@@ -261,7 +263,7 @@ function updateHud() {
 
 function showStart(again) {
   $('btnStart').textContent = again ? '点击继续' : '点击进入';
-  $('startTips').textContent = 'WASD / 方向键 移动 · 空格 跳跃 · E 互动 · Shift 奔跑 · Esc 暂停';
+  $('startTips').textContent = 'WASD 移动 · 按住鼠标拖动 转视角 · 空格 跳跃 · E 互动 · Shift 奔跑 · Esc 暂停';
   startOverlay.classList.remove('hidden');
   app.paused = true;
 }
@@ -284,7 +286,9 @@ input.onKeyDown = (e) => {
     if (app.screen === 'skin') closeSkins();
     else openSkins();
   } else if (e.code === 'Escape') {
-    if (oyster.active) {
+    if (ui.profileOpen) {
+      ui.closeProfile();
+    } else if (oyster.active) {
       oyster.close();
       input.clearPresses();
       $('oysterWrap').classList.add('hidden');
@@ -317,28 +321,39 @@ $('oysterClose').addEventListener('click', () => {
   $('oysterWrap').classList.add('hidden');
 });
 
-// 展示台拖动 / 缩放
+// 展示台拖动 / 缩放（皮肤界面）；大厅时按住鼠标拖 canvas 转视角（蛋仔派对式）
 let dragId = null;
 let dragX = 0;
 canvas.addEventListener('pointerdown', (e) => {
-  if (app.screen !== 'skin') return;
-  dragId = e.pointerId;
-  dragX = e.clientX;
-  showcase.dragging = true;
+  if (app.screen === 'skin') {
+    dragId = e.pointerId;
+    dragX = e.clientX;
+    showcase.dragging = true;
+    canvas.classList.add('grabbing');
+  } else if (app.screen === 'lobby' && !isTouch && app.authed && !ui.modalOpen && !ui.profileOpen && !oyster.active) {
+    // 按住鼠标拖动转视角：不锁定指针，松开即停
+    input.dragLook = true;
+    canvas.classList.add('grabbing');
+  }
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerId !== dragId) return;
-  showcase.turnBy((e.clientX - dragX) * 0.012);
-  dragX = e.clientX;
+  if (app.screen === 'skin' && e.pointerId === dragId) {
+    showcase.turnBy((e.clientX - dragX) * 0.012);
+    dragX = e.clientX;
+  }
 });
 const endDrag = (e) => {
   if (e.pointerId === dragId) {
     dragId = null;
     showcase.dragging = false;
   }
+  input.dragLook = false;
+  canvas.classList.remove('grabbing');
 };
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
+// 鼠标离开窗口也要停 dragLook，不然视角一直转
+window.addEventListener('pointerup', () => { input.dragLook = false; canvas.classList.remove('grabbing'); });
 canvas.addEventListener('wheel', (e) => {
   if (app.screen !== 'skin') return;
   e.preventDefault();
@@ -391,7 +406,7 @@ function frame(now) {
       $('oysterWrap').classList.remove('hidden');
     } else {
       $('oysterWrap').classList.add('hidden');
-      const paused = app.paused || ui.modalOpen || !app.authed;
+      const paused = app.paused || ui.modalOpen || ui.profileOpen || !app.authed;
       world.update(dt, input, { active: !paused });
       renderer.render(world.scene, world.camera);
     }

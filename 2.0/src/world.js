@@ -172,7 +172,7 @@ export class World {
 
     this.player = { x: 0, y: 0, z: 8, vx: 0, vy: 0, vz: 0, yaw: Math.PI, grounded: true, coyote: 0, buffer: 0 };
     this.yaw = Math.PI;
-    this.pitch = 0.62; // 2.5D：固定俯角，相机像王者荣耀那样斜上方跟随
+    this.pitch = 0.62; // 蛋仔派对式：默认俯角，可按住鼠标拖动微调
     this.dist = 5.6;
     this.distTarget = 5.6;
     this.camT = new THREE.Vector3(0, 1.25, 8);
@@ -1210,8 +1210,13 @@ export class World {
     this.magicMix = damp(this.magicMix, inMagic ? 1 : 0, 2.2, dt);
     this.applyDayNight();
 
-    // 视角：2.5D 固定俯角，不跟随鼠标。仍消耗 look 增量，避免触屏拖拽攒着不消。
-    input.consumeLook();
+    // 视角：蛋仔派对式——PC 按住鼠标拖 canvas 转 yaw/pitch，触屏右半屏拖动。
+    // 不锁定指针，松开即停。
+    const look = input.consumeLook();
+    if (active) {
+      this.yaw -= look.x * SENS;
+      this.pitch = clamp(this.pitch + look.y * SENS, this.area === 'world' ? 0.15 : 0.2, this.area === 'world' ? 1.0 : 1.05);
+    }
 
     // 移动
     const wasSwim = this.swimming;
