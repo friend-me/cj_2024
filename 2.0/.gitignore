@@ -1,0 +1,30 @@
+# 临时 / 下载 / 缓存
+.tmp/
+.dl/
+.cache/
+
+# 依赖
+node_modules/
+
+# 日志
+*.log
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器 / IDE
+.vscode/
+.idea/
+*.swp
+
+# 环境变量与密钥（绝不进库）
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# 服务端运行时数据
+server/data/

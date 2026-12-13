@@ -1,0 +1,460 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Input } from './input.js';
+import { World } from './world.js';
+import { Showcase } from './showcase.js';
+import { SkinUI } from './skinui.js';
+import { OysterGame } from './oyster.js';
+import { UI } from './ui.js';
+import { systems, OYSTER_COST } from './systems.js';
+import { SKINS, getSkin } from './characters/skins.js';
+import { auth } from './auth.js';
+import { AuthUI } from './authui.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('gl');
+const isTouch = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 1);
+// 生蚝小游戏画布的内部分辨率（宽高比 0.66，和 CSS 里一致）
+const OYSTER_W = 960;
+const OYSTER_H = 634;
+
+/* ---------- app state ---------- */
+const app = {
+  screen: 'lobby', // 'lobby' | 'skin'
+  equippedId: SKINS[0].id,
+  selectedId: SKINS[0].id,
+  paused: !isTouch,
+  freeLook: false,
+  authed: false, // 登录后才能操作
+};
+try {
+  const saved = localStorage.getItem('stickman.equippedSkin');
+  if (saved && getSkin(saved)) app.equippedId = saved;
+} catch (e) {
+  /* storage unavailable: keep the default skin */
+}
+app.selectedId = app.equippedId;
+
+/* ---------- renderer ---------- */
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  $('loading').querySelector('.load-text').textContent = '无法启动 WebGL：请换一个浏览器，或开启硬件加速后重试';
+  document.querySelector('.spinner').style.display = 'none';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+pmrem.dispose();
+
+/* ---------- world + ui ---------- */
+const input = new Input(canvas, { joyBase: $('joyBase'), joyKnob: $('joyKnob'), jumpBtn: $('btnJump'), actBtn: $('btnAct') });
+
+// 生蚝小游戏先建好；world 之后接上
+const oyster = new OysterGame($('oysterCanvas'), {
+  onCatch: (r) => {
+    ui.toast(r.msg);
+    ui.setRp(systems.rp);
+  },
+  onEnd: () => input.clearPresses(), // 游戏里按过的键别带进大厅
+});
+
+const world = new World({ envTex, shadowSize: isTouch ? 1024 : 2048 });
+world.setEquipped(app.equippedId);
+world.oyster = oyster;
+
+const fade = $('fade');
+const startOverlay = $('startOverlay');
+
+const ui = new UI({
+  onBuySeed: () => systems.buySeed(),
+  onEat: eat,
+  onSleep: sleep,
+  onOyster: () => world.startOyster(),
+  onGoHome: (id) => world.enterRoom(id),
+  onVisit: (id) => world.enterRoom(id),
+  onExitRoom: (id) => world.enterRoom(id),
+});
+world.ui = ui; // World 构造早于 UI 创建，这里补上引用
+ui.onTankChange = () => {
+  if (world.area !== 'world') world.refreshTank(world.area); // 放生后生态管同步更新
+};
+ui.setRp(systems.rp);
+
+/* ---------- 登录 / 注册 ---------- */
+function updateProfileHud() {
+  const p = auth.profile;
+  $('hudUid').textContent = p ? `UID ${p.uid}` : '未登录';
+  $('hudNick').textContent = p ? p.nickname : '';
+}
+ui.onProfile = updateProfileHud;
+ui.onLogout = () => {
+  app.authed = false;
+  startOverlay.classList.add('hidden');
+  $('mobile').classList.add('hidden');
+  authui.show('login');
+};
+
+const authui = new AuthUI({
+  onSuccess: (profile) => {
+    app.authed = true;
+    updateProfileHud();
+    ui.toast(profile ? `欢迎，${profile.nickname}！你的 UID 是 ${profile.uid}` : '欢迎回来');
+    if (isTouch) {
+      $('mobile').classList.remove('hidden');
+      app.paused = false;
+    } else {
+      showStart(false);
+    }
+  },
+});
+$('btnProfile').addEventListener('click', () => ui.profile());
+
+// CCF 收税提示
+systems.onTax = () => {
+  if (app.screen === 'lobby') ui.toast('CCF 扣走了 1 RP！（进入魔界每 2 秒收税）');
+};
+
+function eat(item) {
+  if (systems.rp < item.cost) return `RP 不够啦，还差 ${Math.ceil(item.cost - systems.rp)} RP`;
+  systems.rp -= item.cost;
+  systems.save();
+  if (['kfc', 'ren', 'yao', 'pc', 'baozi'].includes(item.id)) {
+    world.speedBuff = Math.max(world.speedBuff, 20);
+    return `${item.name} 真香！速度 +20%（20 秒）`;
+  }
+  if (item.id === 'shi') {
+    world.slowBuff = 10;
+    return '你居然真的吃了？！速度 -30%（10 秒）……';
+  }
+  if (item.id === 'yj') return '你敢喝一口……感觉整个人都阴间了';
+  if (item.id === 'hao') return '蒜蓉生蚝，鲜掉眉毛';
+  if (item.id === 'oj') return 'OJ 过后，神清气爽';
+  if (item.id === 'corn') return '鸡鸭鹅围着你叫，快乐很简单';
+  return `${item.name} 好吃！`;
+}
+
+function sleep(mode) {
+  ui.closeModal();
+  const collect = () => {
+    const gain = systems.rate;
+    if (gain > 0) {
+      systems.rp += gain;
+      systems.save();
+      ui.toast(`睡了个好觉！宠物们帮你赚了 ${gain} RP`);
+    } else {
+      ui.toast('睡了个好觉！（生态管还是空的，去宠物店买点种子吧）');
+    }
+    ui.setRp(systems.rp);
+  };
+  if (mode === 'bed' || mode === 'deskNap') {
+    fade.classList.add('show');
+    setTimeout(() => {
+      collect();
+      fade.classList.remove('show');
+    }, 900);
+  } else if (mode === 'sofa') ui.toast('你在沙发上瘫了一会儿，充电完成');
+  else if (mode === 'desk') ui.toast('学习了一会儿，头脑清醒多了');
+  else if (mode === 'fruit') ui.toast('水果很甜，桌子擦得很干净');
+}
+
+/* ---------- skin screen（沿用展示台） ---------- */
+let skinui; // showcase 通过它读取头像窗口位置
+const showcase = new Showcase({ renderer, envTex, getPortraits: () => skinui.getPortraits() });
+skinui = new SkinUI({
+  onSelect: (id) => selectSkin(id),
+  onLocked: () => skinui.toast('更多皮肤，敬请期待'),
+  onEquip: equipSkin,
+  onBack: closeSkins,
+});
+const skinScreen = $('skinScreen');
+
+function transition(swap) {
+  fade.classList.add('show');
+  setTimeout(() => {
+    swap();
+    requestAnimationFrame(() => fade.classList.remove('show'));
+  }, 330);
+}
+
+function enterSkinScreen() {
+  app.screen = 'skin';
+  input.touchEnabled = false;
+  input.exitLock();
+  input.releaseAll();
+  input.clearPresses();
+  $('hud').classList.add('hidden');
+  $('mobile').classList.add('hidden');
+  startOverlay.classList.add('hidden');
+  skinui.setEquipped(app.equippedId);
+  skinui.select(app.selectedId, false);
+  skinui.show();
+  showcase.open(app.selectedId);
+  showcase.resize(window.innerWidth, window.innerHeight);
+}
+
+function enterLobby() {
+  app.screen = 'lobby';
+  input.touchEnabled = true;
+  input.clearPresses();
+  skinui.hide();
+  $('hud').classList.remove('hidden');
+  if (isTouch) {
+    $('mobile').classList.remove('hidden');
+    app.paused = false;
+  } else {
+    showStart(true);
+  }
+  world.resize(window.innerWidth, window.innerHeight);
+}
+
+function openSkins() {
+  if (app.screen === 'skin' || ui.modalOpen || oyster.active || !app.authed) return;
+  transition(enterSkinScreen);
+}
+
+function closeSkins() {
+  if (app.screen === 'lobby') return;
+  transition(enterLobby);
+}
+
+function selectSkin(id) {
+  if (!getSkin(id)) return;
+  app.selectedId = id;
+  showcase.select(id);
+  skinui.select(id);
+}
+
+function equipSkin() {
+  const id = app.selectedId;
+  if (id === app.equippedId) {
+    skinui.toast('这款皮肤已经在使用了');
+    return;
+  }
+  app.equippedId = id;
+  try {
+    localStorage.setItem('stickman.equippedSkin', id);
+  } catch (e) {
+    /* session only */
+  }
+  world.setEquipped(id);
+  skinui.setEquipped(id);
+  showcase.flash();
+  updateHud();
+  skinui.toast(`已穿戴 · ${getSkin(id).name}`);
+}
+
+/* ---------- HUD + 输入 ---------- */
+
+function updateHud() {
+  const def = getSkin(app.equippedId);
+  $('hudSkin').textContent = def.name;
+  $('hudDot').style.background = def.body;
+}
+
+function showStart(again) {
+  $('btnStart').textContent = again ? '点击继续' : '点击进入';
+  $('startTips').textContent = app.freeLook
+    ? '移动鼠标 视角 · WASD / 方向键 移动 · 空格 跳跃 · E 互动 · Esc 暂停'
+    : '鼠标移动视角 · WASD / 方向键 移动 · 空格 跳跃 · E 互动';
+  startOverlay.classList.remove('hidden');
+  app.paused = true;
+}
+
+$('btnSkins').addEventListener('click', openSkins);
+$('btnStartSkins').addEventListener('click', openSkins);
+
+$('btnStart').addEventListener('click', () => {
+  startOverlay.classList.add('hidden');
+  app.paused = false;
+  if (!isTouch) input.requestLock();
+  setTimeout(() => {
+    if (!input.locked && app.screen === 'lobby' && !app.paused) {
+      app.freeLook = true;
+      input.freeLook = true;
+    }
+  }, 700);
+});
+
+input.onLockChange = (locked, error) => {
+  if (error) {
+    app.freeLook = true;
+    input.freeLook = true;
+    return;
+  }
+  if (locked || isTouch || app.screen !== 'lobby' || app.freeLook) return;
+  showStart(true);
+};
+
+input.onKeyDown = (e) => {
+  if (!app.authed) return; // 登录页输入框里的按键不触发游戏快捷键
+  if (e.code === 'KeyK' || e.code === 'Tab' || e.code === 'KeyB') {
+    if (app.screen === 'skin') closeSkins();
+    else openSkins();
+  } else if (e.code === 'Escape') {
+    if (oyster.active) {
+      oyster.close();
+      input.clearPresses();
+      $('oysterWrap').classList.add('hidden');
+    } else if (ui.modalOpen) {
+      ui.closeModal();
+    } else if (app.screen === 'skin') {
+      closeSkins();
+    } else if (app.freeLook && !app.paused) {
+      showStart(true);
+    }
+  } else if (e.code === 'Space' && oyster.active) {
+    oyster.press();
+  }
+};
+
+// 生蚝小游戏：画布点击 = 发射
+$('oysterCanvas').addEventListener('pointerdown', () => {
+  if (oyster.active) oyster.press();
+});
+// 提前退出小游戏（手机上没有 Esc）
+$('oysterClose').addEventListener('click', () => {
+  if (!oyster.active) return;
+  oyster.close();
+  input.clearPresses();
+  $('oysterWrap').classList.add('hidden');
+});
+
+// 展示台拖动 / 缩放
+let dragId = null;
+let dragX = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  if (app.screen !== 'skin') return;
+  dragId = e.pointerId;
+  dragX = e.clientX;
+  showcase.dragging = true;
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== dragId) return;
+  showcase.turnBy((e.clientX - dragX) * 0.012);
+  dragX = e.clientX;
+});
+const endDrag = (e) => {
+  if (e.pointerId === dragId) {
+    dragId = null;
+    showcase.dragging = false;
+  }
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('wheel', (e) => {
+  if (app.screen !== 'skin') return;
+  e.preventDefault();
+  showcase.zoomBy(e.deltaY * 0.0012);
+}, { passive: false });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest && e.target.closest('button');
+  if (b) b.blur();
+});
+
+/* ---------- resize + 主循环 ---------- */
+
+function resize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2));
+  renderer.setSize(w, h);
+  world.resize(w, h);
+  showcase.resize(w, h);
+  // 生蚝画布用固定内部分辨率（CSS 负责适配屏幕）。以前按 getBoundingClientRect 量，
+  // 而 #oysterWrap 常年 display:none，量出来是 0×0，小游戏就画不出来。
+  const oc = $('oysterCanvas');
+  if (oc.width !== OYSTER_W || oc.height !== OYSTER_H) {
+    oc.width = OYSTER_W;
+    oc.height = OYSTER_H;
+  }
+}
+window.addEventListener('resize', resize);
+resize();
+
+let last = performance.now();
+let firstFrame = true;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+  last = now;
+
+  if (app.screen === 'lobby') {
+    input.touchEnabled = true;
+    if (oyster.active) {
+      // 小游戏期间世界暂停；清掉期间攒下的输入，回去不会突然跳一下
+      input.consumeJump();
+      input.consumeLook();
+      input.consumePress('KeyE');
+      oyster.update(dt);
+      oyster.draw();
+      $('oysterWrap').classList.remove('hidden');
+    } else {
+      $('oysterWrap').classList.add('hidden');
+      const paused = app.paused || ui.modalOpen || !app.authed;
+      world.update(dt, input, { active: !paused });
+      renderer.render(world.scene, world.camera);
+    }
+  } else {
+    showcase.update(dt);
+    showcase.render(dt);
+  }
+
+  if (firstFrame) {
+    firstFrame = false;
+    loading.classList.add('done');
+  }
+}
+
+const loading = $('loading');
+
+/* ---------- go ---------- */
+updateHud();
+app.authed = !!auth.profile;
+updateProfileHud();
+if (!app.authed) {
+  // 先登录：3D 世界在后面照常渲染，登录卡片浮在上面
+  startOverlay.classList.add('hidden');
+  app.paused = true;
+  authui.show('login');
+} else if (isTouch) {
+  $('mobile').classList.remove('hidden');
+  startOverlay.classList.add('hidden');
+} else {
+  showStart(false);
+}
+
+const deep = /#skin(?:=([a-z]+))?/.exec(window.location.hash);
+if (deep) {
+  if (deep[1] && getSkin(deep[1])) app.selectedId = deep[1];
+  enterSkinScreen();
+}
+
+requestAnimationFrame(frame);
+
+// 关页面前把还没落盘的 RP 存一次
+addEventListener('pagehide', () => systems.save());
+
+// Debug hooks for automated checks. Only exposed on a local dev machine; the public
+// build has no console shortcuts to the world / save data.
+const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+if (isLocal) {
+  // rAF is throttled to zero in background tabs, so automated checks pump frames by
+  // hand and read the pixels straight off the canvas (same task => buffer intact)
+  window.__zPump = (steps = 1, dt = 1 / 30) => {
+    for (let i = 0; i < steps; i++) frame(last + (i + 1) * dt * 1000);
+    return true;
+  };
+  window.__zShot = () => canvas.toDataURL('image/jpeg', 0.85);
+  window.__zDebug = { world, systems, ui, oyster, auth };
+}

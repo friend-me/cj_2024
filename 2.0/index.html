@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0c1a" />
+  <title>冲奖王朝：2024</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="config.js"></script>
+  <script>
+    // record early module errors (used by automated checks)
+    window.__errs = [];
+    addEventListener('error', (e) => window.__errs.push((e.message || 'error') + ' @ ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '?')));
+    addEventListener('unhandledrejection', (e) => window.__errs.push('rejection: ' + ((e.reason && e.reason.message) || e.reason)));
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <!-- 大厅 HUD -->
+  <div id="hud" class="layer">
+    <div class="hud-tl">
+      <button id="btnProfile" class="chip profile" type="button" title="我的资料"><span class="uid" id="hudUid">UID 1</span><span id="hudNick">昵称</span></button>
+      <div class="chip rp" id="rpChip"><b id="rpVal">20</b><span class="rp-u">RP</span></div>
+      <div class="chip"><span class="dot" id="hudDot"></span><span id="hudSkin">RP狂魔</span></div>
+    </div>
+    <div class="hud-tr">
+      <button id="btnSkins" class="btn-hud" type="button">皮肤<kbd>K</kbd></button>
+    </div>
+    <div class="hud-bl" id="hudHints">
+      <span><b>W A S D</b> / 方向键 移动</span>
+      <span><b>空格</b> 跳跃</span>
+      <span><b>E</b> 互动</span>
+      <span><b>鼠标</b> 视角</span>
+      <span><b>Shift</b> 奔跑</span>
+    </div>
+    <div id="zoneBanner"></div>
+    <div id="ePrompt"></div>
+  </div>
+
+  <!-- 登录 / 注册 -->
+  <div id="authScreen" class="layer hidden">
+    <div class="auth-card">
+      <div class="auth-logo">冲奖王朝<span>2024</span></div>
+      <div class="auth-sub">冲就完了。</div>
+      <div class="auth-tabs">
+        <button id="authTabLogin" class="auth-tab" type="button">登录</button>
+        <button id="authTabRegister" class="auth-tab" type="button">注册</button>
+      </div>
+      <div id="authMethods" class="auth-methods">
+        <button class="auth-method" type="button" data-method="oic">💻 oi-coding</button>
+        <button class="auth-method" type="button" data-method="hexoj">🟩 HexOJ</button>
+        <button class="auth-method" type="button" data-method="phone">📱 手机号</button>
+        <button class="auth-method" type="button" data-method="email">✉️ 邮箱</button>
+      </div>
+      <div id="authPriority" class="auth-priority hidden"></div>
+      <input id="authAccount" class="auth-input" type="text" placeholder="账号" autocomplete="username" />
+      <input id="authPassword" class="auth-input" type="password" placeholder="密码（至少 6 位）" autocomplete="current-password" />
+      <div id="authNicknameWrap" class="hidden full">
+        <input id="authNickname" class="auth-input" type="text" placeholder="昵称（1~12 个字，之后随时能改）" maxlength="12" />
+      </div>
+      <div id="authError" class="auth-error"></div>
+      <button id="authSubmit" class="btn-gold auth-submit" type="button">登 录</button>
+      <button id="authGithub" class="btn-ghost auth-github" type="button">使用 GitHub 继续</button>
+      <div class="auth-foot"><span id="authHint">还没有账号？</span><button id="authSwitch" class="auth-switch" type="button">去注册</button></div>
+      <div class="auth-note">UID 从 1 开始按注册顺序分配，0 号是系统管理员</div>
+    </div>
+  </div>
+
+  <!-- 进入 / 暂停 -->
+  <div id="startOverlay" class="layer">
+    <div class="start-card">
+      <div class="start-kicker">CHONGJIANG DYNASTY · 2024</div>
+      <h1>冲奖王朝：2024</h1>
+      <p id="startTips">鼠标移动视角 · WASD / 方向键 移动 · 空格 跳跃</p>
+      <div class="start-row">
+        <button id="btnStart" class="btn-gold" type="button">点击进入</button>
+        <button id="btnStartSkins" class="btn-ghost" type="button">选择皮肤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手机端：虚拟摇杆 + 跳跃 / 互动 -->
+  <div id="mobile" class="layer hidden">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <button id="btnAct" type="button">互动</button>
+    <button id="btnJump" type="button">跳</button>
+  </div>
+
+  <!-- 皮肤界面（3D 展示台在 canvas 里，这里只叠文字和按钮） -->
+  <div id="skinScreen" class="layer hidden">
+    <div class="skin-vignette"></div>
+    <header class="skin-top">
+      <button id="btnBack" class="btn-back" type="button"><span class="arr">‹</span>返回大厅</button>
+      <div class="skin-title"><i></i><span>皮 肤</span><i></i></div>
+      <div class="skin-count">已解锁 <b id="unlockedCount">4</b> / <span id="totalCount">9</span></div>
+    </header>
+    <aside class="skin-list" id="skinList"></aside>
+    <section class="skin-info" id="skinInfo">
+      <div class="skin-code" id="skinCode">QZL</div>
+      <h1 class="skin-name" id="skinName">RP狂魔</h1>
+      <div class="skin-sub"><span id="skinEn">RP MANIAC</span><span class="sep"></span><span id="skinType">普通皮肤</span></div>
+      <p class="skin-tagline" id="skinTagline"></p>
+    </section>
+    <button id="btnEquip" class="btn-equip" type="button"><span id="equipLabel">穿戴</span></button>
+    <div class="skin-hint">拖动旋转角色 · 滚轮缩放 · Esc 返回</div>
+  </div>
+
+  <!-- 面板弹窗 -->
+  <div id="modal" class="layer hidden">
+    <div class="modal-card">
+      <header><h2 id="modalTitle">面板</h2><button id="modalClose" type="button">✕</button></header>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- 抓生蚝小游戏 -->
+  <div id="oysterWrap" class="layer hidden">
+    <canvas id="oysterCanvas"></canvas>
+    <button id="oysterClose" type="button">✕</button>
+  </div>
+
+  <!-- 通用提示条：大厅 / 皮肤界面共用，必须放在这些界面之外才不会被 display:none 吃掉 -->
+  <div class="toast" id="toast"></div>
+
+  <div id="loading" class="layer">
+    <div class="spinner"></div>
+    <div class="load-text">加载中…</div>
+    <div class="credits">
+      <div class="cr-title">冲奖王朝：2024 · 滚木工作室</div>
+      <div>创作者：hc_Alex（tsq）</div>
+      <div class="cr-sec">特别鸣谢</div>
+      <div>初期素材：qzl hyz cg ql zah chh czy wxz zhc yjy ylf</div>
+      <div>美术设计：跻璼 Chenn jarliar</div>
+      <div>技术支持：zmw jarliar</div>
+      <div class="cr-note">（不严格按照贡献量排序）</div>
+    </div>
+  </div>
+  <div id="fade"></div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
