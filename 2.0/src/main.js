@@ -94,6 +94,7 @@ function updateProfileHud() {
   const p = auth.profile;
   $('hudUid').textContent = p ? `UID ${p.uid}` : '未登录';
   $('hudNick').textContent = p ? p.nickname : '';
+  $('hudAvatar').textContent = p ? (p.nickname || '?').slice(0, 1) : '?';
 }
 ui.onProfile = updateProfileHud;
 ui.onLogout = () => {
@@ -259,11 +260,12 @@ function updateHud() {
   const def = getSkin(app.equippedId);
   $('hudSkin').textContent = def.name;
   $('hudDot').style.background = def.body;
+  $('hudAvatar').style.background = `radial-gradient(circle at 35% 30%, ${def.body}, rgba(8,13,24,0.92))`;
 }
 
 function showStart(again) {
-  $('btnStart').textContent = again ? '点击继续' : '点击进入';
-  $('startTips').textContent = 'WASD 移动 · 按住鼠标拖动 转视角 · 空格 跳跃 · E 互动 · Shift 奔跑 · Esc 暂停';
+  $('btnStartLabel').textContent = again ? '继续探索' : '进入世界';
+  $('startTips').textContent = again ? '世界已暂停。调整好状态，随时继续你的故事。' : '调整视角，选择角色，然后继续你的故事。';
   startOverlay.classList.remove('hidden');
   app.paused = true;
 }
