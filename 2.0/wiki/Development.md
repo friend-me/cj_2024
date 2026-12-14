@@ -1,0 +1,96 @@
+# 开发说明
+
+## 技术栈
+
+- 原生 ES Modules，无前端构建步骤。
+- Three.js 以本地 vendor 文件提供，通过 import map 引入。
+- 原生 DOM、CSS 和 Canvas 2D 实现界面与小游戏。
+- Node.js 静态服务器，仅额外提供可选的 GitHub OAuth。
+- 单机存档使用浏览器 `localStorage`。
+
+## 目录结构
+
+```text
+2.0/
+├── index.html              页面结构与 UI 容器
+├── config.js               服务端地址配置
+├── css/style.css           全套界面样式
+├── src/
+│   ├── main.js             应用状态、流程切换与主循环
+│   ├── input.js            键盘、鼠标拖动与触屏输入
+│   ├── world.js            开放世界、区域、碰撞、交互与相机
+│   ├── systems.js          RP、宠物、概率与存档
+│   ├── auth.js             本地账号与 GitHub 会话
+│   ├── authui.js           登录注册界面逻辑
+│   ├── ui.js               HUD、弹窗与个人主页
+│   ├── skinui.js           皮肤列表 DOM
+│   ├── showcase.js         皮肤 3D 展示台
+│   ├── oyster.js           抓生蚝小游戏
+│   ├── characters/         角色骨架、布料、纸片与皮肤定义
+│   └── ...
+├── server/server.mjs       零依赖 HTTP 服务器
+└── wiki/                   本 Wiki 的 Markdown 源文件
+```
+
+## 启动方式
+
+```bash
+cd 2.0
+node server/server.mjs
+```
+
+默认监听 `127.0.0.1:3000`。可通过 `PORT` 和 `HOST` 修改：
+
+```bash
+PORT=8080 HOST=0.0.0.0 node server/server.mjs
+```
+
+`config.js` 中的 `serverUrl` 留空表示同源请求；前后端分离时需要填写服务器地址。
+
+## 主要流程
+
+1. `main.js` 创建渲染器、输入系统、世界、UI、皮肤展示台和登录界面。
+2. 玩家登录后，世界按帧调用 `world.update(dt, input)`。
+3. `input.js` 只收集状态，`world.js` 决定移动、碰撞、交互和相机。
+4. `systems.js` 负责经济数值与存档节流。
+5. 界面通过固定 DOM ID 更新，不依赖前端框架。
+6. 皮肤界面和世界共用同一个 WebGL 渲染器，按 `app.screen` 切换渲染目标。
+
+## 调试入口
+
+只有当页面 hostname 是 `localhost`、`127.0.0.1` 或 `[::1]` 时，才会暴露：
+
+| 入口 | 用法 |
+| --- | --- |
+| `window.__zPump(steps, dt)` | 手动推进帧，便于后台标签页自动化测试 |
+| `window.__zShot()` | 导出当前 WebGL 画布为 JPEG data URL |
+| `window.__zDebug` | 访问 `world`、`systems`、`ui`、`oyster`、`auth` |
+
+早期模块错误会写入 `window.__errs`。
+
+## 新增皮肤
+
+皮肤定义在 `src/characters/skins.js`：
+
+1. 在 `SKINS` 数组中新增条目，分配唯一 `id`、`code` 和颜色。
+2. 编写 `build(st)` 创建模型，必要时提供 `update(st, dt)`。
+3. 可选设置 `idlePose`、`portrait`、`theme` 和 `stageLight`。
+4. 将 `TOTAL_SKINS` 增加到新的总数；未加入 `SKINS` 的槽位会自动显示为未解锁占位。
+5. 使用 `#skin=<id>` 可直接调试新角色的展示台。
+
+## 发布 Wiki
+
+`wiki/` 目录中的文件采用 GitHub Wiki 兼容结构：
+
+- `Home.md` 是首页。
+- `_Sidebar.md` 是侧边导航。
+- 文件名即 Wiki 页面名；中文显示名通过 GitHub Wiki 的双方括号链接语法设置。
+
+可将这些文件复制或推送到仓库对应的 `.wiki.git` 中发布。
+
+## 已知边界
+
+- 没有联机同步与服务器权威状态。
+- 第三方 OAuth 票据是一次性内存票据，正式部署应改用可验证、防重放的会话存储。
+- 密码哈希使用固定前缀，只适用于本地娱乐项目。
+- 文档按当前代码整理，数值调整时应同步更新对应 Wiki 页面。
