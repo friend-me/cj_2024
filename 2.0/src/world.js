@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { Stickman } from './characters/rig.js';
 import { SKINS, IDLE_STATE } from './characters/skins.js';
-import { systems, PET_INFO, SEED_COST, OYSTER_COST } from './systems.js';
+import { systems, PET_INFO, OYSTER_COST } from './systems.js';
 import { Critter, birdMesh, melonMesh, oysterMesh } from './creatures.js';
 import { toonMat, canvasTexture, roundRect, makeSky, labelSprite, rng, clamp, damp, lerp, wrapAngle, TAU } from './util.js';
+import { WorldClock } from './time.js';
+import { SHOP_GOODS } from './shop.js';
 
 /**
  * The open world: 广场 (center) / 步行街·人间 (north) / 居民小区+湖 (south) /
@@ -25,24 +27,33 @@ const HOMES = [
   { id: 'tsq', name: '人体拆卸者', x: 16, z: -44, side: 1, color: 0x8d3a46, accent: '#ff5a66' },
 ];
 
-const MENU = [
-  { id: 'kfc', icon: '🍗', name: 'KFC 疯狂星期四套餐', cost: 25 },
-  { id: 'ren', icon: '🔥', name: '烤全人', cost: 20 },
-  { id: 'yao', icon: '🫘', name: '爆炒腰花', cost: 15 },
-  { id: 'pc', icon: '🖥️', name: '电脑刺身', cost: 12 },
-  { id: 'hao', icon: '🦪', name: '蒜蓉生蚝', cost: 8 },
-  { id: 'oj', icon: '🧃', name: 'OJ（橙汁）', cost: 6 },
-  { id: 'yj', icon: '🥤', name: '阴间饮料 · 你敢不敢喝一口', cost: 5 },
-  { id: 'shi', icon: '💩', name: 'shi（屎）', cost: 1 },
-];
-
 const _v = new THREE.Vector3();
 const _t = new THREE.Vector3();
 const _m4 = new THREE.Matrix4();
 
-/** 白天与魔界黑夜的两套天色（applyDayNight 会在两者之间插值）。 */
+/** 24 小时天色关键帧；魔界会在普通昼夜之上再覆盖一层紫黑夜色。 */
 const DAY = { top: new THREE.Color('#4f93ea'), horizon: new THREE.Color('#dcecfb'), fog: new THREE.Color(0xcfe6f7) };
 const NIGHT = { top: new THREE.Color('#080a18'), horizon: new THREE.Color('#2a1038'), fog: new THREE.Color('#1b1030') };
+const MAGIC_SUN = new THREE.Color('#b9a5ff');
+const DAY_GROUND = new THREE.Color('#e8dcc4');
+const NIGHT_GROUND = new THREE.Color('#171d30');
+const BULB_DAY = new THREE.Color('#7c8496');
+const BULB_NIGHT = new THREE.Color('#ffd28a');
+const MOON_COLOR = new THREE.Color('#cfdcff');
+const TIME_KEYS = [
+  { h: 0, top: '#060a18', horizon: '#131b35', fog: '#10182b', sun: '#a9c7ff', sunlight: 0.22, ambient: 0.5, night: 1, power: 0.18 },
+  { h: 5, top: '#283553', horizon: '#b87679', fog: '#8c737d', sun: '#ffaf83', sunlight: 0.65, ambient: 0.75, night: 0.75, power: 0.65 },
+  { h: 7, top: '#63a4e5', horizon: '#f4cf9e', fog: '#d5dcd7', sun: '#fff0cf', sunlight: 2.2, ambient: 1.35, night: 0.15, power: 1.1 },
+  { h: 12, top: '#4f93ea', horizon: '#dcecfb', fog: '#cfe6f7', sun: '#fff6dc', sunlight: 3.0, ambient: 1.5, night: 0, power: 1.2 },
+  { h: 17, top: '#5c8fd2', horizon: '#f6bd8a', fog: '#d8b99b', sun: '#ffd0a0', sunlight: 2.0, ambient: 1.25, night: 0.15, power: 1.0 },
+  { h: 19, top: '#202b51', horizon: '#c87878', fog: '#796879', sun: '#ff9d83', sunlight: 0.55, ambient: 0.7, night: 0.65, power: 0.55 },
+  { h: 22, top: '#080d22', horizon: '#1b2542', fog: '#151d32', sun: '#a9c7ff', sunlight: 0.24, ambient: 0.5, night: 1, power: 0.18 },
+  { h: 24, top: '#060a18', horizon: '#131b35', fog: '#10182b', sun: '#a9c7ff', sunlight: 0.22, ambient: 0.5, night: 1, power: 0.18 },
+].map((k) => ({ ...k, top: new THREE.Color(k.top), horizon: new THREE.Color(k.horizon), fog: new THREE.Color(k.fog), sun: new THREE.Color(k.sun) }));
+const _skyTop = new THREE.Color();
+const _skyHorizon = new THREE.Color();
+const _skyFog = new THREE.Color();
+const _skySun = new THREE.Color();
 
 function css(c) {
   return '#' + c.getHexString();
@@ -102,7 +113,7 @@ function pavingTexture(base, grout, cells = 4) {
 }
 
 const M = {
-  glass: new THREE.MeshStandardMaterial({ color: 0x9cc8e6, roughness: 0.08, metalness: 0.6 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x9cc8e6, roughness: 0.12, metalness: 0.18, transparent: true, opacity: 0.38, depthWrite: false, emissive: 0xffc978, emissiveIntensity: 0 }),
   metal: new THREE.MeshStandardMaterial({ color: 0x6b7787, roughness: 0.4, metalness: 0.7 }),
   iron: new THREE.MeshStandardMaterial({ color: 0x39424f, roughness: 0.35, metalness: 0.8 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x9a744e, roughness: 0.7 }),
@@ -120,6 +131,18 @@ function shadows(obj) {
       o.receiveShadow = true;
     }
   });
+}
+
+/** Shape of the little product sitting on a shop shelf. */
+function productGeometry(shape) {
+  switch (shape) {
+    case 'box': return new THREE.BoxGeometry(0.5, 0.5, 0.5);
+    case 'cone': return new THREE.ConeGeometry(0.34, 0.7, 14);
+    case 'cylinder': return new THREE.CylinderGeometry(0.28, 0.28, 0.62, 14);
+    case 'torus': return new THREE.TorusGeometry(0.3, 0.11, 10, 20);
+    case 'octa': return new THREE.OctahedronGeometry(0.42);
+    default: return new THREE.SphereGeometry(0.34, 16, 12);
+  }
 }
 
 function rayBox(o, d, b) {
@@ -168,7 +191,13 @@ export class World {
     this.mobCd = 0;
     this.critterRespawn = [];
     this.time = 0;
-    this.magicMix = 0; // 0 = 白天, 1 = 魔界的黑夜
+    this.clock = new WorldClock();
+    this.nightLights = [];
+    this.shopDisplays = [];
+    this.shopInteriors = [];
+    this.nightFactor = 0;
+    this.sunOffset = new THREE.Vector3(14, 38, 10);
+    this.magicMix = 0; // 0 = 普通昼夜, 1 = 魔界的紫黑夜色
 
     this.player = { x: 0, y: 0, z: 8, vx: 0, vy: 0, vz: 0, yaw: Math.PI, grounded: true, coyote: 0, buffer: 0 };
     this.yaw = Math.PI;
@@ -189,6 +218,7 @@ export class World {
     this.buildMagic();
     this.buildRooms();
     this.buildActors();
+    this.applyDayNight(); // 按存档时间初始化天色，别等第一帧才跳变
   }
 
   buildLights(shadowSize) {
@@ -210,19 +240,67 @@ export class World {
     this.scene.add(this.hemi);
   }
 
-  /** 全图共用一套天空，只有魔界会慢慢入夜（CCF 的地盘只有黑夜）。 */
+  /**
+   * 24 小时天色：在关键帧之间插值天空 / 雾 / 太阳方位 / 环境光 / 街灯，
+   * 最后再叠一层魔界的紫黑夜色（CCF 的地盘永远没有白天）。
+   */
   applyDayNight() {
+    const hour = this.clock.hour;
+    let i = 0;
+    while (i < TIME_KEYS.length - 2 && hour >= TIME_KEYS[i + 1].h) i++;
+    const a = TIME_KEYS[i];
+    const b = TIME_KEYS[i + 1];
+    const t = clamp((hour - a.h) / (b.h - a.h), 0, 1);
+    _skyTop.copy(a.top).lerp(b.top, t);
+    _skyHorizon.copy(a.horizon).lerp(b.horizon, t);
+    _skyFog.copy(a.fog).lerp(b.fog, t);
+    _skySun.copy(a.sun).lerp(b.sun, t);
+    let sunlight = lerp(a.sunlight, b.sunlight, t);
+    let ambient = lerp(a.ambient, b.ambient, t);
+    let night = lerp(a.night, b.night, t);
+    let power = lerp(a.power, b.power, t);
+
+    // 太阳 6 点东升、12 点当顶、18 点西落；夜里把天球上的光盘换成月亮。
+    const ang = ((hour - 6) / 24) * TAU;
+    const sd = _v.set(-Math.cos(ang), Math.sin(ang), 0.35).normalize();
+    this.sunOffset.copy(sd).multiplyScalar(46);
+    this.sunOffset.y = Math.max(14, this.sunOffset.y);
+    const isMoon = sd.y < 0;
+    _t.copy(sd);
+    if (isMoon) _t.negate();
+
     const m = this.magicMix;
+    _skyTop.lerp(NIGHT.top, m);
+    _skyHorizon.lerp(NIGHT.horizon, m);
+    _skyFog.lerp(NIGHT.fog, m);
+    _skySun.lerp(MAGIC_SUN, m);
+    sunlight = lerp(sunlight, 0.85, m);
+    ambient = lerp(ambient, 0.85, m);
+    night = lerp(night, 1, m);
+    power = lerp(power, 0.12, m);
+
     const u = this.sky.material.uniforms;
-    u.top.value.copy(DAY.top).lerp(NIGHT.top, m);
-    u.horizon.value.copy(DAY.horizon).lerp(NIGHT.horizon, m);
-    u.bottom.value.copy(DAY.horizon).lerp(NIGHT.horizon, m);
-    u.sunPower.value = lerp(1.2, 0.12, m);
-    this.scene.fog.color.copy(DAY.fog).lerp(NIGHT.fog, m);
-    this.scene.fog.near = lerp(70, 45, m);
-    this.scene.fog.far = lerp(330, 210, m);
-    this.sun.intensity = lerp(3.0, 0.85, m);
-    this.hemi.intensity = lerp(1.5, 0.85, m);
+    u.top.value.copy(_skyTop);
+    u.horizon.value.copy(_skyHorizon);
+    u.bottom.value.copy(_skyHorizon);
+    u.sunDir.value.copy(_t);
+    u.sunColor.value.copy(isMoon ? MOON_COLOR : _skySun);
+    u.sunPower.value = isMoon ? lerp(0.42, 0.12, m) : power;
+
+    this.scene.fog.color.copy(_skyFog);
+    this.scene.fog.near = lerp(70, 45, night);
+    this.scene.fog.far = lerp(330, 210, night);
+    this.sun.intensity = sunlight;
+    this.sun.color.copy(_skySun);
+    this.hemi.intensity = ambient;
+    this.hemi.color.copy(_skyHorizon);
+    this.hemi.groundColor.copy(DAY_GROUND).lerp(NIGHT_GROUND, night);
+
+    // 街灯与橱窗：白天暗着，入夜暖起来
+    M.bulb.color.copy(BULB_DAY).lerp(BULB_NIGHT, night);
+    M.glass.emissiveIntensity = 0.04 + night * 0.72;
+    for (const l of this.nightLights) l.intensity = night * 7;
+    this.nightFactor = night;
   }
 
   /* ================= ground & zones ================= */
@@ -310,13 +388,18 @@ export class World {
     this.scene.add(f);
     this.circles.push({ x: 0, z: 0, r: 2.9, h: 2 });
 
-    for (const [x, z] of [[-6, 5], [6, 5], [-6, -5], [6, -5]]) {
-      const lamp = new THREE.Group();
+    for (const [i, [x, z]] of [[-6, 5], [6, 5], [-6, -5], [6, -5]].entries()) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.4, 8), M.metal);
       pole.position.set(x, 1.7, z);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), M.bulb);
       bulb.position.set(x, 3.5, z);
       this.scene.add(pole, bulb);
+      if (i < 2) {
+        const glow = new THREE.PointLight(0xffd28a, 0, 9, 2);
+        glow.position.set(x, 3.45, z);
+        this.scene.add(glow);
+        this.nightLights.push(glow);
+      }
       this.circles.push({ x, z, r: 0.2, h: 3 });
     }
     for (const [x, z, ry] of [[-9, 8, 0.6], [9, 8, -0.6], [-9, -8, -0.6]]) {
@@ -343,45 +426,146 @@ export class World {
 
   /* ================= 步行街（北） ================= */
 
-  makeShop(side, z, name, color, accent, w = 8, h = 6, d = 7, action = null) {
-    const fx = side * 13.5;
-    const cx = side * (13.5 + d / 2);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(d, h, w), paint(color));
-    body.position.set(cx, h / 2, z);
-    this.scene.add(body);
-    shadows(body);
-    this.viewBoxes.push({ minX: fx, maxX: cx + side * (d / 2), minZ: z - w / 2, maxZ: z + w / 2, h });
-    this.circles.push({ x: fx + side * d * 0.25, z, r: d * 0.35, h: h });
+  /**
+   * 空心店铺：四面墙 + 门洞 + 玻璃橱窗 + 店内地台 + 实体商品货架。
+   * 走近货架按 E 直接买，不再弹商店窗口。
+   */
+  makeShop(side, z, name, color, accent, w = 8, h = 6, d = 7) {
+    const fx = side * 13.5;            // 朝街的门面 x
+    const bx = fx + side * d;           // 背墙 x
+    const cx = (fx + bx) / 2;
+    const ac = new THREE.Color(accent);
+    const goods = SHOP_GOODS[name] || [];
 
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.6, w * 0.5), M.glass);
-    glass.position.set(fx - side * 0.03, 1.5, z + w * 0.15);
-    this.scene.add(glass);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.5, 1.1), M.dark);
-    door.position.set(fx - side * 0.03, 1.45, z - w * 0.28);
-    this.scene.add(door);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.2, w * 0.7), M.dark);
-    board.position.set(fx - side * 0.06, 3.7, z);
+    // 地台（步行街铺装只到 |x| = 13.5，店内需要自己的地板）
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(d - 0.28, 0.12, w - 0.28), paint(0xe9dfc9));
+    floor.position.set(cx, 0.06, z);
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    const addWall = (x, zz, sx, sz, low, full, glassAbove) => {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(sx, low, sz), paint(color));
+      base.position.set(x, low / 2, zz);
+      this.scene.add(base);
+      shadows(base);
+      if (glassAbove && full > low + 0.15) {
+        const gh = full - low - 0.06;
+        // 长的那一维贴满墙，厚的那一维保持薄玻璃
+        const gx = sx > 0.5 ? sx * 0.96 : 0.1;
+        const gz = sz > 0.5 ? sz * 0.96 : 0.1;
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(gx, gh, gz), M.glass);
+        glass.position.set(x, low + gh / 2, zz);
+        this.scene.add(glass);
+      }
+      const bb = { minX: x - sx / 2, maxX: x + sx / 2, minZ: zz - sz / 2, maxZ: zz + sz / 2 };
+      this.walls.push(bb);
+      this.viewBoxes.push({ ...bb, h: Math.min(low + 0.2, 2.4), shopId: name });
+    };
+
+    // 背墙：整面实心，作为货架背景
+    addWall(bx - side * 0.12, z, 0.24, w, h, h, false);
+    // 两侧墙：下半截矮墙 + 上半截玻璃，俯视角能看见店内
+    for (const sz of [z - w / 2 + 0.12, z + w / 2 - 0.12]) {
+      addWall(cx, sz, d, 0.24, 1.5, h, true);
+    }
+    // 门面：中间留 2.2 宽的门洞，两侧同样是矮墙 + 玻璃
+    const halfDoor = 1.1;
+    for (const [z0, z1] of [[z - w / 2, z - halfDoor], [z + halfDoor, z + w / 2]]) {
+      if (z1 - z0 < 0.2) continue;
+      addWall(fx - side * 0.12, (z0 + z1) / 2, 0.24, z1 - z0, 1.3, h, true);
+    }
+    // 门框（不挡路）
+    for (const dz of [-halfDoor, halfDoor]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.8, 0.12), M.metal);
+      post.position.set(fx - side * 0.12, 1.4, z + dz);
+      this.scene.add(post);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, halfDoor * 2), M.metal);
+    lintel.position.set(fx - side * 0.12, 2.8, z);
+    this.scene.add(lintel);
+
+    // 雨棚 + 招牌
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.16, w + 0.5), paint(ac.getHex()));
+    awning.position.set(fx - side * 0.42, h, z);
+    this.scene.add(awning);
+    shadows(awning);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.25, w * 0.7), M.dark);
+    board.position.set(fx - side * 0.16, h - 0.82, z);
     this.scene.add(board);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.62, 1.05), new THREE.MeshBasicMaterial({ map: signTexture(name, accent), toneMapped: false }));
-    sign.position.set(fx - side * 0.14, 3.7, z);
+    sign.position.set(fx - side * 0.25, h - 0.82, z);
     sign.rotation.y = -side * Math.PI / 2;
     this.scene.add(sign);
-    // 立体感：楼体侧面竖条
-    for (let i = -1; i <= 1; i++) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.25, h * 0.8, 0.3), M.metal);
-      fin.position.set(fx + side * (d / 2 - 0.2), h * 0.45, z + i * (w / 3));
-      this.scene.add(fin);
+    // 门面灯：夜里和街灯一起亮
+    const shopLamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, w * 0.5), M.bulb);
+    shopLamp.position.set(fx - side * 0.3, h - 0.22, z);
+    this.scene.add(shopLamp);
+
+    this.shopInteriors.push({ name, minX: Math.min(fx, bx) + 0.35, maxX: Math.max(fx, bx) - 0.35, minZ: z - w / 2 + 0.3, maxZ: z + w / 2 - 0.3 });
+
+    // 实体货架：沿 z 最多 3 列，超过就往后墙方向再排一行
+    const cols = Math.min(3, goods.length);
+    goods.forEach((g, idx) => {
+      const row = Math.floor(idx / 3);
+      const col = idx % 3;
+      const x = bx - side * (1.35 + row * 1.85);
+      const zz = cols <= 1 ? z : z - ((cols - 1) * 2.35) / 2 + col * 2.35;
+      const stand = new THREE.Group();
+      stand.position.set(x, 0, zz);
+
+      const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.7, 0.95), M.wood);
+      pedestal.position.y = 0.35;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.09, 1.08), paint(ac.getHex()));
+      top.position.y = 0.745;
+      stand.add(pedestal, top);
+      shadows(stand);
+
+      const product = new THREE.Mesh(productGeometry(g.shape), new THREE.MeshStandardMaterial({ color: g.color, emissive: g.color, emissiveIntensity: 0.3, roughness: 0.45, metalness: 0.12 }));
+      product.position.y = 1.2;
+      stand.add(product);
+      this.scene.add(stand);
+
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.82, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: ac, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
+      ring.position.set(x, 0.13, zz);
+      this.scene.add(ring);
+      const tag = labelSprite(g.cost ? `${g.name} · ${g.cost} RP` : g.name, { accent, width: 2.5 });
+      tag.position.set(x, 2.12, zz);
+      this.scene.add(tag);
+
+      const display = { goods: g, product, ring, tag, pulse: 0, baseY: 1.2 };
+      this.shopDisplays.push(display);
+      this.circles.push({ x, z: zz, r: 0.6, h: 0.85 });
+      this.interactables.push({
+        x, z: zz, r: 1.85, area: 'world',
+        label: () => (g.cost ? `购买 ${g.name} · ${g.cost} RP` : `查看 ${g.name}`),
+        sub: g.desc,
+        action: () => this.buyDisplay(display),
+      });
+    });
+    return { fx, bx, cx, z, w, h, d, name };
+  }
+
+  /** 在货架旁按 E：直接走已有的经济逻辑，配一条轻量反馈，不打开任何窗口。 */
+  buyDisplay(display) {
+    const g = display.goods;
+    display.pulse = 1;
+    if (g.effect === 'info') {
+      this.ui.toast(g.desc);
+      return;
     }
-    // 窗
-    for (let f2 = 0; f2 < Math.floor((h - 3.6) / 1.7); f2++) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, w * 0.55), M.glass);
-      win.position.set(fx + side * 0.05, 4.6 + f2 * 1.7, z);
-      this.scene.add(win);
+    if (g.effect === 'oyster') {
+      this.startOyster();
+      return;
     }
-    if (action) {
-      this.interactables.push({ x: fx - side * 0.8, z, r: 1.9, area: 'world', label: `进入 ${name}`, action });
+    if (g.effect === 'seed') {
+      const r = this.ui.onBuySeed();
+      this.ui.toast(r.msg);
+      this.ui.setRp(systems.rp);
+      return;
     }
-    return { fx, cx, z, w };
+    const msg = this.ui.onEat({ id: g.id, cost: g.cost, name: g.name });
+    this.ui.toast(msg);
+    this.ui.setRp(systems.rp);
   }
 
   buildStreet() {
@@ -393,16 +577,23 @@ export class World {
         const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.24), M.bulb);
         head.position.set(side * 11.6, 4.2, z);
         this.scene.add(pole, head);
+        // 只给一部分路灯配真实点光源，避免夜里几十盏灯一起拖慢渲染
+        if (z === 16 || z === 40 || z === 64) {
+          const glow = new THREE.PointLight(0xffd28a, 0, 10, 2);
+          glow.position.set(side * 11.6, 4.15, z);
+          this.scene.add(glow);
+          this.nightLights.push(glow);
+        }
         this.circles.push({ x: side * 12, z, r: 0.2, h: 3 });
       }
     }
 
-    this.makeShop(-1, 18, '宠物店', 0x5a6cd8, '#8fe06a', 8, 5.6, 7, () => this.ui.petShop());
-    this.makeShop(-1, 30, '电脑刺身', 0x3a4a6a, '#48dbfb', 8, 6.5, 7, () => this.ui.computerShop());
-    this.makeShop(-1, 42, '鸡鸭鹅', 0x6a5a48, '#f7dc6f', 8, 5, 7, () => this.ui.birdPen());
+    this.makeShop(-1, 18, '宠物店', 0x5a6cd8, '#8fe06a', 8, 5.6, 7);
+    this.makeShop(-1, 30, '电脑刺身', 0x3a4a6a, '#48dbfb', 8, 6.5, 7);
+    this.makeShop(-1, 42, '鸡鸭鹅', 0x6a5a48, '#f7dc6f', 8, 5, 7);
     this.makeShop(-1, 54, '便利店', 0x4a6a5a, '#7fd6a0');
-    this.makeShop(1, 18, '鬼包子', 0x7a3a4a, '#ff9ff3', 8, 6.5, 7, () => this.ui.baozi());
-    this.makeShop(1, 30, '码力特色小吃', 0x8a5a2a, '#feca57', 10, 5.5, 8, () => this.ui.snackMenu(MENU));
+    this.makeShop(1, 18, '鬼包子', 0x7a3a4a, '#ff9ff3', 8, 6.5, 7);
+    this.makeShop(1, 30, '码力特色小吃', 0x8a5a2a, '#feca57', 10, 5.5, 8);
     this.makeShop(1, 44, '潮玩数码', 0x4a5a6a, '#48dbfb');
     this.makeShop(1, 56, '便利店', 0x3a4a5a, '#7fd6a0');
 
@@ -749,8 +940,9 @@ export class World {
     lavaStrip(48, 27.5, 60, 5);
     lavaStrip(48, -27.5, 60, 5);
     lavaStrip(78.5, 0, 5, 60);
-    this.walls.push({ minX: 20, maxX: 76, minZ: 24.6, maxZ: 30.4 });
-    this.walls.push({ minX: 20, maxX: 76, minZ: -30.4, maxZ: -24.6 });
+    // 起点避开步行街店铺的后墙（店铺最深的背墙在 x=21.5），否则店内会被这堵墙推出去
+    this.walls.push({ minX: 21.6, maxX: 76, minZ: 24.6, maxZ: 30.4 });
+    this.walls.push({ minX: 21.6, maxX: 76, minZ: -30.4, maxZ: -24.6 });
     this.walls.push({ minX: 75.6, maxX: 81.4, minZ: -30, maxZ: 30 });
 
     // 能量水晶
@@ -990,6 +1182,8 @@ export class World {
       return h ? `${h.name}的家` : '家';
     }
     const { x, z } = this.player;
+    const shop = this.shopInteriors.find((s) => x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ);
+    if (shop) return `${shop.name} · 店内`;
     if (z < -56 && Math.abs(x) < 32) return '湖畔';
     if (z < -16 && Math.abs(x) < 28) return '居民小区';
     if (z > 12 && Math.abs(x) < 20) return z > 64 ? '废墟' : '步行街 · 人间';
@@ -1192,7 +1386,7 @@ export class World {
     const snap = (v) => Math.round(v / texel) * texel;
     _t.set(snap(x), 0, snap(z));
     this.sun.target.position.set(_t.x, this.groundY, _t.z);
-    this.sun.position.set(_t.x + 14, this.groundY + 38, _t.z + 10);
+    this.sun.position.set(_t.x + this.sunOffset.x, this.groundY + this.sunOffset.y, _t.z + this.sunOffset.z);
   }
 
   update(dt, input, { active = true } = {}) {
@@ -1205,6 +1399,8 @@ export class World {
       this.zone = z2;
       this.ui.banner(z2);
     }
+    // 世界时钟自动流逝（暂停 / 弹窗 / 小游戏时停表），再按当前小时渲染天色
+    this.clock.update(dt, active);
     // 魔界只有黑夜：天色 / 雾 / 光照随所在区域缓慢过渡
     const inMagic = this.area === 'world' && this.zone === '魔界 · CCF领地';
     this.magicMix = damp(this.magicMix, inMagic ? 1 : 0, 2.2, dt);
@@ -1324,6 +1520,14 @@ export class World {
       this.critterRespawn.shift();
       this.spawnCritter();
     }
+    // 货架商品：平时轻轻转，购买后弹一下作为实体反馈
+    for (const d of this.shopDisplays) {
+      d.product.rotation.y += dt * 0.55;
+      d.pulse = Math.max(0, d.pulse - dt * 1.7);
+      d.product.position.y = d.baseY + Math.sin(this.time * 2.2 + d.baseY * 8) * 0.045 + d.pulse * 0.16;
+      d.product.scale.setScalar(1 + d.pulse * 0.18);
+      d.ring.material.opacity = 0.28 + d.pulse * 0.5 + this.nightFactor * 0.14;
+    }
     // 相思树光效
     if (this.acaiBlobs) {
       for (let i = 0; i < this.acaiBlobs.length; i++) {
@@ -1362,7 +1566,7 @@ export class World {
 
     // 交互提示
     const it = this.nearestInteractable();
-    this.ui.setPrompt(it ? `[E] ${typeof it.label === 'function' ? it.label() : it.label}` : null);
+    this.ui.setPrompt(it ? (typeof it.label === 'function' ? it.label() : it.label) : null, it?.sub || '');
     if (active && input.consumePress('KeyE')) this.tryInteract();
 
     // 相机
@@ -1375,7 +1579,10 @@ export class World {
     _v.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);
     let d = this.dist;
     if (this.area === 'world') {
+      // 人在店里时，本店的墙不再挡镜头，否则会被硬拉到贴脸视角
+      const inside = this.shopInteriors.find((s) => p.x > s.minX && p.x < s.maxX && p.z > s.minZ && p.z < s.maxZ);
       for (const b of this.viewBoxes) {
+        if (inside && b.shopId === inside.name) continue;
         const hit = rayBox(this.camT, _v, b);
         if (hit !== null && hit < d) d = Math.max(0.9, hit - 0.35);
       }

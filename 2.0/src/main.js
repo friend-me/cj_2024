@@ -6,7 +6,7 @@ import { Showcase } from './showcase.js';
 import { SkinUI } from './skinui.js';
 import { OysterGame } from './oyster.js';
 import { UI } from './ui.js';
-import { systems, OYSTER_COST } from './systems.js';
+import { systems } from './systems.js';
 import { SKINS, getSkin } from './characters/skins.js';
 import { auth } from './auth.js';
 import { AuthUI } from './authui.js';
@@ -77,10 +77,8 @@ const ui = new UI({
   onBuySeed: () => systems.buySeed(),
   onEat: eat,
   onSleep: sleep,
-  onOyster: () => world.startOyster(),
   onGoHome: (id) => world.enterRoom(id),
   onVisit: (id) => world.enterRoom(id),
-  onExitRoom: (id) => world.enterRoom(id),
 });
 world.ui = ui; // World 构造早于 UI 创建，这里补上引用
 ui.onTankChange = () => {
@@ -117,7 +115,7 @@ const authui = new AuthUI({
     }
   },
 });
-$('btnProfile').addEventListener('click', () => ui.profile());
+$('btnProfile').addEventListener('click', () => { setTimePanel(false); ui.profile(); });
 
 // CCF 收税提示
 systems.onTax = () => {
@@ -128,7 +126,7 @@ function eat(item) {
   if (systems.rp < item.cost) return `RP 不够啦，还差 ${Math.ceil(item.cost - systems.rp)} RP`;
   systems.rp -= item.cost;
   systems.save();
-  if (['kfc', 'ren', 'yao', 'pc', 'baozi'].includes(item.id)) {
+  if (['kfc', 'ren', 'yao', 'pc', 'pcPlatter', 'baozi', 'ghostCombo'].includes(item.id)) {
     world.speedBuff = Math.max(world.speedBuff, 20);
     return `${item.name} 真香！速度 +20%（20 秒）`;
   }
@@ -196,6 +194,7 @@ function enterSkinScreen() {
   $('hud').classList.add('hidden');
   $('mobile').classList.add('hidden');
   startOverlay.classList.add('hidden');
+  setTimePanel(false);
   skinui.setEquipped(app.equippedId);
   skinui.select(app.selectedId, false);
   skinui.show();
@@ -270,6 +269,46 @@ function showStart(again) {
   app.paused = true;
 }
 
+/* ---------- 世界时间 ---------- */
+const timePanel = $('timePanel');
+const timeSlider = $('timeSlider');
+const btnTime = $('btnTime');
+const timeAuto = $('timeAuto');
+
+function setTimePanel(open) {
+  timePanel.classList.toggle('hidden', !open);
+  btnTime.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function renderClock(s) {
+  $('timeText').textContent = s.text;
+  $('timePhase').textContent = s.period;
+  $('timeBigText').textContent = s.text;
+  $('timePeriodText').textContent = s.period;
+  // 拖动中不回写滑块，免得自动流逝把 thumb 从手指底下抢走
+  if (document.activeElement !== timeSlider) timeSlider.value = String(Math.round(s.hour * 60) % 1440);
+  timeAuto.classList.toggle('on', s.auto);
+  timeAuto.setAttribute('aria-pressed', s.auto ? 'true' : 'false');
+}
+world.clock.connect(renderClock);
+
+btnTime.addEventListener('click', () => setTimePanel(timePanel.classList.contains('hidden')));
+timeAuto.addEventListener('click', () => world.clock.toggleAuto());
+timeSlider.addEventListener('input', () => {
+  world.clock.setAuto(false); // 手动拖时间就停表，免得滑块和秒针打架
+  world.clock.setHour(Number(timeSlider.value) / 60);
+});
+for (const b of document.querySelectorAll('.time-presets button')) {
+  b.addEventListener('click', () => {
+    world.clock.setAuto(false);
+    world.clock.setHour(Number(b.dataset.hour));
+  });
+}
+document.addEventListener('pointerdown', (e) => {
+  if (timePanel.classList.contains('hidden')) return;
+  if (e.target && e.target.closest && e.target.closest('.time-control')) return;
+  setTimePanel(false);
+});
+
 $('btnSkins').addEventListener('click', openSkins);
 $('btnStartSkins').addEventListener('click', openSkins);
 
@@ -284,6 +323,16 @@ input.onLockChange = null;
 
 input.onKeyDown = (e) => {
   if (!app.authed) return; // 登录页输入框里的按键不触发游戏快捷键
+  if (e.code === 'Escape' && !timePanel.classList.contains('hidden')) {
+    setTimePanel(false);
+    return;
+  }
+  if (e.code === 'KeyT') {
+    if (app.screen === 'lobby' && !ui.modalOpen && !ui.profileOpen && !oyster.active) {
+      setTimePanel(timePanel.classList.contains('hidden'));
+    }
+    return;
+  }
   if (e.code === 'KeyK' || e.code === 'Tab' || e.code === 'KeyB') {
     if (app.screen === 'skin') closeSkins();
     else openSkins();
@@ -398,6 +447,7 @@ function frame(now) {
 
   if (app.screen === 'lobby') {
     input.touchEnabled = true;
+    if (!timePanel.classList.contains('hidden') && (oyster.active || ui.modalOpen || ui.profileOpen)) setTimePanel(false);
     if (oyster.active) {
       // 小游戏期间世界暂停；清掉期间攒下的输入，回去不会突然跳一下
       input.consumeJump();

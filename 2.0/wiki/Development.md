@@ -14,11 +14,14 @@
 2.0/
 ├── index.html              页面结构与 UI 容器
 ├── config.js               服务端地址配置
-├── css/style.css           全套界面样式
+├── css/style.css           基础界面样式
+├── css/redesign.css        界面重绘与响应式覆盖层
 ├── src/
 │   ├── main.js             应用状态、流程切换与主循环
 │   ├── input.js            键盘、鼠标拖动与触屏输入
-│   ├── world.js            开放世界、区域、碰撞、交互与相机
+│   ├── world.js            开放世界、区域、碰撞、交互、相机与昼夜
+│   ├── time.js             24 小时世界时钟
+│   ├── shop.js             店内实体商品目录
 │   ├── systems.js          RP、宠物、概率与存档
 │   ├── auth.js             本地账号与 GitHub 会话
 │   ├── authui.js           登录注册界面逻辑
@@ -77,6 +80,17 @@ PORT=8080 HOST=0.0.0.0 node server/server.mjs
 3. 可选设置 `idlePose`、`portrait`、`theme` 和 `stageLight`。
 4. 将 `TOTAL_SKINS` 增加到新的总数；未加入 `SKINS` 的槽位会自动显示为未解锁占位。
 5. 使用 `#skin=<id>` 可直接调试新角色的展示台。
+
+## 新增商品与调整时段
+
+商品目录在 `src/shop.js`，以店铺名为键：
+
+1. 在对应数组里加一条 `g(id, name, cost, effect, color, shape, desc)`。
+2. `effect` 支持 `eat`（走 `ui.onEat`）、`seed`（盲盒）、`oyster`（抓蚝小游戏）、`info`（免费说明牌）。
+3. `shape` 支持 `sphere`、`box`、`cone`、`cylinder`、`torus`、`octa`，决定货架上摆件的几何体。
+4. 货架由 `world.js` 的 `makeShop()` 自动排布：沿 z 每排最多 3 个，超过则往后墙方向再加一排。
+
+天色关键帧在 `world.js` 的 `TIME_KEYS`，按小时递增；每项包含天空顶色、地平线色、雾色、太阳色、直射光、环境光、夜晚系数与太阳光盘强度。时钟流速在 `src/time.js` 的 `minutesPerSecond`。
 
 ## 发布 Wiki
 

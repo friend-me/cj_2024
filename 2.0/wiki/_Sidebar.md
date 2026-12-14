@@ -3,6 +3,7 @@
 - [[Home|Wiki 首页]]
 - [[Getting-Started|玩法指南]]
 - [[World-Map|世界地图]]
+- [[Time-and-Day-Night|世界时间与昼夜]]
 
 **游戏资料**
 

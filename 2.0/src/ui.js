@@ -1,4 +1,4 @@
-import { PET_INFO, SEED_COST, OYSTER_COST, systems } from './systems.js';
+import { PET_INFO, systems } from './systems.js';
 import { auth, GENDERS } from './auth.js';
 
 // HUD (RP counter / zone banner / E prompt) + modal panels (shop, menu, home, tank).
@@ -45,7 +45,7 @@ function renderMd(src) {
 }
 
 export class UI {
-  constructor({ onBuySeed, onEat, onSleep, onOyster, onGoHome, onVisit, onRelease, onExitRoom }) {
+  constructor({ onBuySeed, onEat, onSleep, onGoHome, onVisit }) {
     this.rpVal = $('rpVal');
     this.promptEl = $('ePrompt');
     this.bannerEl = $('zoneBanner');
@@ -59,11 +59,8 @@ export class UI {
     this.onBuySeed = onBuySeed;
     this.onEat = onEat;
     this.onSleep = onSleep;
-    this.onOyster = onOyster;
     this.onGoHome = onGoHome;
     this.onVisit = onVisit;
-    this.onRelease = onRelease;
-    this.onExitRoom = onExitRoom;
     $('modalClose').addEventListener('click', () => this.closeModal());
     this.modal.addEventListener('click', (e) => {
       if (e.target === this.modal) this.closeModal();
@@ -89,12 +86,16 @@ export class UI {
     this._rpT = setTimeout(() => chip.classList.remove('bump'), 320);
   }
 
-  setPrompt(text) {
+  setPrompt(text, sub = '') {
     if (text) {
-      if (this.promptEl.textContent !== text) this.promptEl.textContent = text;
+      // 货架会带一行说明；两行都先转义，避免把说明文字当成 HTML
+      const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const html = `<span>${esc(text)}</span>` + (sub ? `<small>${esc(sub)}</small>` : '');
+      if (this.promptEl.innerHTML !== html) this.promptEl.innerHTML = html;
+      this.promptEl.classList.toggle('with-sub', !!sub);
       this.promptEl.classList.add('show');
     } else {
-      this.promptEl.classList.remove('show');
+      this.promptEl.classList.remove('show', 'with-sub');
     }
   }
 
@@ -139,90 +140,6 @@ export class UI {
   }
 
   /* ---------- panels ---------- */
-
-  petShop() {
-    this.openModal('宠物店 · 神秘种子', (body) => {
-      const p = document.createElement('p');
-      p.className = 'm-note';
-      p.textContent = '种子是盲盒：小瓜球 50% · 大瓜球 25% · 千年大瓜球 12.5% · 万年大瓜球 10.5% · 种子坏了 2%。种出的瓜球养在自家生态管里，会持续产生 RP。';
-      body.append(p);
-      this.row(body, `🌱 买一颗神秘种子`, `${SEED_COST} RP`, () => {
-        const res = this.onBuySeed();
-        if (!res.ok) this.toast(res.msg);
-        else {
-          this.toast(res.msg);
-          this.setRp(systems.rp);
-          this.petShop(); // refresh
-        }
-      });
-      this.row(body, '🦪 去湖边码头抓生蚝', `${OYSTER_COST} RP / 场`, () => {
-        this.closeModal();
-        this.onOyster();
-      });
-      const rate = document.createElement('p');
-      rate.className = 'm-note';
-      rate.textContent = `你当前宠物总产出：${systems.rate} RP/分钟`;
-      body.append(rate);
-    });
-  }
-
-  snackMenu(menu) {
-    this.openModal('码力特色小吃', (body) => {
-      const p = document.createElement('p');
-      p.className = 'm-note';
-      p.textContent = '老板娘说：不好吃不要钱——但你还是要付钱。';
-      body.append(p);
-      for (const it of menu) {
-        this.row(body, it.icon + ' ' + it.name, `${it.cost} RP`, () => {
-          const res = this.onEat(it);
-          this.toast(res);
-          this.setRp(systems.rp);
-        });
-      }
-    });
-  }
-
-  computerShop() {
-    this.openModal('电脑刺身（店）', (body) => {
-      const p = document.createElement('p');
-      p.className = 'm-note';
-      p.textContent = '今日刺身：RTX 4090 · i9-14900K · 内存条（含服务费）。刺身即正义。';
-      body.append(p);
-      this.row(body, '🖥️ 来一份电脑刺身', '12 RP', () => {
-        const res = this.onEat({ id: 'pc', cost: 12, name: '电脑刺身' });
-        this.toast(res);
-        this.setRp(systems.rp);
-      });
-    });
-  }
-
-  baozi() {
-    this.openModal('鬼包子', (body) => {
-      this.row(body, '👻 鬼包子（吃了跑得快）', '6 RP', () => {
-        const res = this.onEat({ id: 'baozi', cost: 6, name: '鬼包子' });
-        this.toast(res);
-        this.setRp(systems.rp);
-      });
-      const p = document.createElement('p');
-      p.className = 'm-note';
-      p.textContent = '码力王国自习室在二楼：出店门从旁边的楼梯上去。';
-      body.append(p);
-    });
-  }
-
-  birdPen() {
-    this.openModal('鸡鸭鹅观赏区', (body) => {
-      const p = document.createElement('p');
-      p.className = 'm-note';
-      p.textContent = '鸡会打鸣，鸭会摆尾，鹅会追人。观赏免费，投喂自负。';
-      body.append(p);
-      this.row(body, '🌽 投喂一把玉米', '3 RP', () => {
-        const res = this.onEat({ id: 'corn', cost: 3, name: '玉米' });
-        this.toast(res);
-        this.setRp(systems.rp);
-      });
-    });
-  }
 
   homeDoor(skinId, skinName, isOwn) {
     this.openModal(isOwn ? `${skinName}的家 · 回家` : `${skinName}的家`, (body) => {
