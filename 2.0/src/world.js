@@ -3,7 +3,7 @@ import { Stickman } from './characters/rig.js';
 import { SKINS, IDLE_STATE } from './characters/skins.js';
 import { systems, PET_INFO, OYSTER_COST } from './systems.js';
 import { Critter, birdMesh, melonMesh, oysterMesh } from './creatures.js';
-import { toonMat, canvasTexture, roundRect, makeSky, labelSprite, rng, clamp, damp, lerp, wrapAngle, TAU } from './util.js';
+import { toonMat, canvasTexture, roundRect, makeSky, labelSprite, dotTexture, rng, clamp, damp, lerp, wrapAngle, TAU } from './util.js';
 import { WorldClock } from './time.js';
 import { SHOP_GOODS } from './shop.js';
 
@@ -193,6 +193,10 @@ export class World {
     this.time = 0;
     this.clock = new WorldClock();
     this.nightLights = [];
+    this.fairyLights = [];
+    this.fairyGlowMaterials = [];
+    this.fairyFloaters = [];
+    this.fairyLanterns = [];
     this.shopDisplays = [];
     this.shopInteriors = [];
     this.nightFactor = 0;
@@ -300,6 +304,10 @@ export class World {
     M.bulb.color.copy(BULB_DAY).lerp(BULB_NIGHT, night);
     M.glass.emissiveIntensity = 0.04 + night * 0.72;
     for (const l of this.nightLights) l.intensity = night * 7;
+    for (const l of this.fairyLights) l.intensity = l.userData.baseIntensity * (0.18 + night * 0.82);
+    for (const m of this.fairyGlowMaterials) {
+      m.emissiveIntensity = lerp(m.userData.dayGlow, m.userData.nightGlow, night);
+    }
     this.nightFactor = night;
   }
 
@@ -835,79 +843,378 @@ export class World {
 
   buildFairy() {
     const rnd = rng(55);
-    for (let i = 0; i < 16; i++) {
-      const x = -70 + rnd() * 44;
-      const z = -22 + rnd() * 44;
-      if (Math.hypot(x + 52, z) < 6 || Math.hypot(x + 48, z) < 5) continue;
-      this.makeTree(x, z, 1, rnd() < 0.3 ? 0xf5a8c8 : 0x8ecf88);
+    const dummy = new THREE.Object3D();
+    const up = new THREE.Vector3(0, 1, 0);
+    const glowMat = (color, emissive, dayGlow, nightGlow, opts = {}) => {
+      const m = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: dayGlow, roughness: 0.5, ...opts });
+      m.userData.dayGlow = dayGlow;
+      m.userData.nightGlow = nightGlow;
+      this.fairyGlowMaterials.push(m);
+      return m;
+    };
+    const branch = (a, b, r, material) => {
+      const dir = b.clone().sub(a);
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r, dir.length(), 8), material);
+      mesh.position.copy(a).add(b).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(up, dir.normalize());
+      return mesh;
+    };
+
+    // 一条真正的游径贯穿入口、相思树和瀑布，不再让玩家在随机球树之间找路。
+    const path = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-25, 0, 0), new THREE.Vector3(-34, 0, -1.5),
+      new THREE.Vector3(-43, 0, 4.6), new THREE.Vector3(-52, 0, 5.8),
+      new THREE.Vector3(-60, 0, 5.2), new THREE.Vector3(-66, 0, 7.8),
+    ]);
+    const pathPoints = path.getPoints(44);
+    const stoneGeo = new THREE.CylinderGeometry(1, 1.06, 0.1, 9);
+    const stones = new THREE.InstancedMesh(stoneGeo, paint(0xe5e0d5), pathPoints.length);
+    for (let i = 0; i < pathPoints.length; i++) {
+      const p = pathPoints[i];
+      dummy.position.set(p.x, 0.09, p.z);
+      dummy.rotation.set(0, rnd() * TAU, 0);
+      dummy.scale.set(0.55 + rnd() * 0.34, 1, 0.42 + rnd() * 0.24);
+      dummy.updateMatrix();
+      stones.setMatrixAt(i, dummy.matrix);
+      stones.setColorAt(i, new THREE.Color(i % 3 === 0 ? 0xd9cde5 : i % 3 === 1 ? 0xe8e2d4 : 0xcfe2d7));
     }
-    // 相思树
+    stones.instanceColor.needsUpdate = true;
+    stones.receiveShadow = true;
+    this.scene.add(stones);
+    const nearPath = (x, z, d = 2.5) => pathPoints.some((p) => Math.hypot(p.x - x, p.z - z) < d);
+
+    // 入口：白石藤蔓月门，作为从广场进入仙境的视觉过渡。
+    const gate = new THREE.Group();
+    const gateCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-27.5, 0.25, -3.4), new THREE.Vector3(-27.5, 3.8, -2.7),
+      new THREE.Vector3(-27.5, 5.4, 0), new THREE.Vector3(-27.5, 3.8, 2.7),
+      new THREE.Vector3(-27.5, 0.25, 3.4),
+    ]);
+    const arch = new THREE.Mesh(new THREE.TubeGeometry(gateCurve, 56, 0.18, 9, false), paint(0xd8d2e4));
+    gate.add(arch);
+    for (const z of [-3.4, 3.4]) {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.62, 0.55, 10), paint(0xb8b2c5));
+      base.position.set(-27.5, 0.28, z);
+      gate.add(base);
+      this.circles.push({ x: -27.5, z, r: 0.58, h: 1 });
+    }
+    const blossomGeo = new THREE.SphereGeometry(0.15, 9, 7);
+    for (let i = 0; i < 18; i++) {
+      const p = gateCurve.getPoint((i + 0.5) / 18);
+      const blossom = new THREE.Mesh(blossomGeo, paint(i % 3 === 0 ? 0xffc3dd : i % 3 === 1 ? 0xcab6f2 : 0xa7dfd2));
+      blossom.position.copy(p);
+      blossom.position.x += (rnd() - 0.5) * 0.35;
+      blossom.scale.setScalar(0.8 + rnd() * 0.7);
+      gate.add(blossom);
+    }
+    shadows(gate);
+    this.scene.add(gate);
+    const gateLabel = labelSprite('仙境 · 云栖谷', { accent: '#d9b8ff', width: 3.5 });
+    gateLabel.position.set(-27.5, 6.15, 0);
+    this.scene.add(gateLabel);
+
+    // 多层次树林：每棵树由独立树干和三团不同高度的树冠组成，实例化控制 draw call。
+    const clearForTree = (x, z) => Math.hypot(x + 52, z) > 7 && Math.hypot(x + 66, z - 2) > 7.5 && !nearPath(x, z, 2.8);
+    const groves = [];
+    for (const [x, z] of [[-36, -15], [-44, -19], [-55, -18], [-65, -15], [-68, 15], [-58, 19], [-45, 18], [-35, 14], [-67, -8], [-63, 20], [-38, -10], [-60, -10]]) {
+      if (clearForTree(x, z)) groves.push({ x, z, s: 0.9 + rnd() * 0.45 });
+    }
+    for (let tries = 0; groves.length < 22 && tries < 120; tries++) {
+      const x = -70 + rnd() * 41;
+      const z = -22 + rnd() * 44;
+      if (clearForTree(x, z) && groves.every((g) => Math.hypot(g.x - x, g.z - z) > 3.8)) groves.push({ x, z, s: 0.75 + rnd() * 0.65 });
+    }
+    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.23, 2.2, 7), paint(0x806a63), groves.length);
+    const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), paint(0xffffff), groves.length * 3);
+    const groveColors = [0x82c9a0, 0x9ed6b0, 0xe9a9c7, 0xc3afe1, 0x87c8bd];
+    for (let i = 0; i < groves.length; i++) {
+      const g = groves[i];
+      dummy.position.set(g.x, 1.1 * g.s, g.z);
+      dummy.rotation.set(0, rnd() * TAU, 0);
+      dummy.scale.setScalar(g.s);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      const base = new THREE.Color(groveColors[Math.floor(rnd() * groveColors.length)]);
+      for (let j = 0; j < 3; j++) {
+        const a = j * TAU / 3 + rnd() * 0.35;
+        dummy.position.set(g.x + Math.cos(a) * 0.55 * g.s, (2.45 + (j === 2 ? 0.6 : 0)) * g.s, g.z + Math.sin(a) * 0.55 * g.s);
+        dummy.rotation.set(0, rnd() * TAU, 0);
+        dummy.scale.set((1.0 + rnd() * 0.25) * g.s, (0.78 + rnd() * 0.18) * g.s, (0.95 + rnd() * 0.25) * g.s);
+        dummy.updateMatrix();
+        const k = i * 3 + j;
+        crowns.setMatrixAt(k, dummy.matrix);
+        crowns.setColorAt(k, base.clone().multiplyScalar(0.9 + rnd() * 0.18));
+      }
+      this.circles.push({ x: g.x, z: g.z, r: 0.27 * g.s, h: 2.5 * g.s });
+    }
+    crowns.instanceColor.needsUpdate = true;
+    shadows(trunks);
+    shadows(crowns);
+    this.scene.add(trunks, crowns);
+
+    // 相思树：裸露根系、分枝、重叠树冠和垂挂灵灯，主干与许愿点保持原位。
     const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.4, 7.5, 14), paint(0x9a7bb8));
-    trunk.position.set(-52, 3.75, 0);
+    tree.position.set(-52, 0, 0);
+    const bark = paint(0x806394);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 1.25, 7.2, 13), bark);
+    trunk.position.y = 3.6;
     tree.add(trunk);
-    const glowColors = [0xff9ff3, 0xfeca57, 0x48dbfb, 0xff6b6b, 0x1dd1a1, 0xc56cf0, 0xf5cd47, 0x7fd6ff];
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8;
+      tree.add(branch(new THREE.Vector3(Math.cos(a) * 0.35, 0.55, Math.sin(a) * 0.35), new THREE.Vector3(Math.cos(a) * 2.35, 0.12, Math.sin(a) * 2.35), 0.28, bark));
+    }
+    const glowColors = [0xf4a8cb, 0xf6c79f, 0xbca8e8, 0x91d7cf, 0xf0d78a, 0xd49fd9];
+    const canopyMats = glowColors.map((c) => glowMat(c, c, 0.18, 0.68, { roughness: 0.72 }));
+    const canopyGeo = new THREE.SphereGeometry(1, 18, 12);
     this.acaiBlobs = [];
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * TAU;
-      const r = 2.2 + rnd() * 1.6;
-      const c = glowColors[i % glowColors.length]; // 9 blobs, 8 colours: wrap instead of leaving one unpainted
-      const blob = new THREE.Mesh(
-        new THREE.SphereGeometry(1.7 + rnd() * 1.2, 16, 12),
-        new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7, roughness: 0.4 }),
-      );
-      blob.position.set(-52 + Math.cos(a) * r, 7.2 + rnd() * 1.8, Math.sin(a) * r);
+    for (let i = 0; i < 18; i++) {
+      const a = i * TAU / 18;
+      const r = 2.0 + (i % 3) * 0.72;
+      const y = 7.1 + (i % 4) * 0.48;
+      const end = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+      if (i % 2 === 0) tree.add(branch(new THREE.Vector3(Math.cos(a) * 0.3, 4.7, Math.sin(a) * 0.3), end, 0.25, bark));
+      const blob = new THREE.Mesh(canopyGeo, canopyMats[i % canopyMats.length]);
+      blob.position.copy(end);
+      blob.scale.set(1.45 + rnd() * 0.55, 1.05 + rnd() * 0.42, 1.4 + rnd() * 0.55);
+      blob.userData.baseY = y;
+      blob.userData.phase = i * 0.73;
       tree.add(blob);
       this.acaiBlobs.push(blob);
     }
+    const vineMat = paint(0x568f78);
+    const lanternMat = glowMat(0xffe3a4, 0xffbf62, 0.7, 2.0, { roughness: 0.25 });
+    for (let i = 0; i < 9; i++) {
+      const a = i * TAU / 9 + 0.2;
+      const vine = new THREE.Group();
+      vine.position.set(Math.cos(a) * 2.8, 7.15 + (i % 2) * 0.45, Math.sin(a) * 2.8);
+      const len = 1.15 + rnd() * 1.25;
+      const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 5), vineMat);
+      thread.position.y = -len / 2;
+      const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), lanternMat);
+      lamp.position.y = -len;
+      vine.add(thread, lamp);
+      tree.add(vine);
+      this.fairyLanterns.push({ g: vine, phase: i * 0.8 });
+    }
     shadows(tree);
     this.scene.add(tree);
-    this.circles.push({ x: -52, z: 0, r: 1.6, h: 7 });
-    const label = labelSprite('相思树', { accent: '#ff9ff3', width: 2.2 });
-    label.position.set(-52, 10.5, 0);
+    this.circles.push({ x: -52, z: 0, r: 1.5, h: 7 });
+    const dais = new THREE.Mesh(new THREE.RingGeometry(1.65, 4.35, 52).rotateX(-Math.PI / 2), paint(0xcfc4d9));
+    dais.position.set(-52, 0.045, 0);
+    this.scene.add(dais);
+    for (const x of [-54, -50]) {
+      const light = new THREE.PointLight(0xffc6dd, 0, 13, 2);
+      light.position.set(x, 5.2, 0);
+      light.userData.baseIntensity = 16;
+      this.scene.add(light);
+      this.fairyLights.push(light);
+    }
+    const label = labelSprite('相思树 · 心愿仍会发光', { accent: '#ffb4dc', width: 3.8 });
+    label.position.set(-52, 11.25, 0);
     this.scene.add(label);
     this.interactables.push({
-      x: -52,
-      z: 2.2,
-      r: 2.2,
-      area: 'world',
-      label: '在相思树下许愿',
+      x: -52, z: 2.2, r: 2.2, area: 'world', label: '在相思树下许愿',
       action: () => {
-        this.ui.toast('你在相思树下许了个愿……说不定明天就实现了');
+        this.ui.toast('灵灯轻轻晃了一下……愿望已经被云栖谷记住了');
         this.speedBuff = Math.max(this.speedBuff, 8);
       },
     });
-    // 光尘
-    const N = 80;
+
+    // 花境、草丛与发光蘑菇全部实例化，密度提升但不给显卡办加班派对。
+    const flowerSpots = [];
+    for (let tries = 0; flowerSpots.length < 170 && tries < 700; tries++) {
+      const x = -70 + rnd() * 42;
+      const z = -23 + rnd() * 46;
+      if (Math.hypot(x + 52, z) < 4.5 || Math.hypot(x + 66, z - 2) < 6.4 || nearPath(x, z, 1.15)) continue;
+      flowerSpots.push({ x, z, s: 0.7 + rnd() * 0.8 });
+    }
+    const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.025, 0.3, 5), paint(0x5b9c71), flowerSpots.length);
+    const heads = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.11, 0), paint(0xffffff), flowerSpots.length);
+    const flowerColors = [0xffb4d1, 0xd0b4f0, 0xffdc8f, 0x99dfcf, 0xf6f0ff];
+    for (let i = 0; i < flowerSpots.length; i++) {
+      const f = flowerSpots[i];
+      dummy.position.set(f.x, 0.15 * f.s, f.z);
+      dummy.rotation.set(0, rnd() * TAU, 0);
+      dummy.scale.setScalar(f.s);
+      dummy.updateMatrix();
+      stems.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = 0.36 * f.s;
+      dummy.rotation.set(rnd() * 0.25, rnd() * TAU, rnd() * 0.25);
+      dummy.updateMatrix();
+      heads.setMatrixAt(i, dummy.matrix);
+      heads.setColorAt(i, new THREE.Color(flowerColors[i % flowerColors.length]));
+    }
+    heads.instanceColor.needsUpdate = true;
+    this.scene.add(stems, heads);
+    const grassSpots = [];
+    for (let tries = 0; grassSpots.length < 110 && tries < 500; tries++) {
+      const x = -70 + rnd() * 42;
+      const z = -23 + rnd() * 46;
+      if (Math.hypot(x + 52, z) < 4.4 || Math.hypot(x + 66, z - 2) < 6.4 || nearPath(x, z, 0.9)) continue;
+      grassSpots.push({ x, z });
+    }
+    const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(0.13, 0.48, 3), paint(0x70ae83), grassSpots.length);
+    for (let i = 0; i < grassSpots.length; i++) {
+      const { x, z } = grassSpots[i];
+      dummy.position.set(x, 0.22, z);
+      dummy.rotation.set((rnd() - 0.5) * 0.2, rnd() * TAU, (rnd() - 0.5) * 0.2);
+      dummy.scale.set(0.7 + rnd(), 0.7 + rnd() * 0.8, 0.7 + rnd());
+      dummy.updateMatrix();
+      grass.setMatrixAt(i, dummy.matrix);
+    }
+    this.scene.add(grass);
+    const mushroomCount = 24;
+    const mushroomStems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.065, 0.3, 7), paint(0xe7dded), mushroomCount);
+    const mushroomCaps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 10, 7), glowMat(0xc6a4ef, 0x8756c5, 0.35, 1.3), mushroomCount);
+    for (let i = 0; i < mushroomCount; i++) {
+      const a = rnd() * TAU;
+      const r = 4.8 + rnd() * 4.2;
+      const x = -52 + Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const s = 0.65 + rnd() * 0.8;
+      dummy.position.set(x, 0.15 * s, z);
+      dummy.rotation.set(0, rnd() * TAU, 0);
+      dummy.scale.setScalar(s);
+      dummy.updateMatrix();
+      mushroomStems.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = 0.33 * s;
+      dummy.scale.set(s, s * 0.48, s);
+      dummy.updateMatrix();
+      mushroomCaps.setMatrixAt(i, dummy.matrix);
+    }
+    this.scene.add(mushroomStems, mushroomCaps);
+
+    // 岩壁改成不规则多面岩；瀑布朝向谷内，并带流动纹理、浅潭、涟漪与水雾。
+    const cliff = new THREE.Group();
+    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+    for (let i = 0; i < 13; i++) {
+      const h = 4.1 + rnd() * 2.4;
+      const rock = new THREE.Mesh(rockGeo, paint(i % 3 === 0 ? 0x7f8796 : i % 3 === 1 ? 0x9396a7 : 0x777f8c));
+      rock.position.set(-74 + (rnd() - 0.5) * 0.8, h * 0.65, -23 + i * 3.8);
+      rock.scale.set(2.3 + rnd() * 0.8, h, 2.3 + rnd() * 0.8);
+      rock.rotation.set(rnd() * 0.2, rnd() * TAU, (rnd() - 0.5) * 0.22);
+      cliff.add(rock);
+      if (i % 2 === 0) {
+        const moss = new THREE.Mesh(rockGeo, paint(0x759b87));
+        moss.position.set(rock.position.x + 0.3, h * 1.35, rock.position.z);
+        moss.scale.set(1.7, 0.55, 1.8);
+        cliff.add(moss);
+      }
+    }
+    shadows(cliff);
+    this.scene.add(cliff);
+    this.walls.push({ minX: -75, maxX: -71.5, minZ: -23, maxZ: 23 });
+    const waterTex = canvasTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#75c9d3';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(230,255,255,0.34)';
+      ctx.lineWidth = 3;
+      for (let y = 12; y < h; y += 24) {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 8) ctx.lineTo(x, y + Math.sin(x * 0.08 + y) * 5);
+        ctx.stroke();
+      }
+    });
+    waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
+    waterTex.repeat.set(2, 2);
+    const pondMat = new THREE.MeshStandardMaterial({ color: 0x9de7e2, map: waterTex, roughness: 0.2, metalness: 0.15, transparent: true, opacity: 0.84, emissive: 0x246b80, emissiveIntensity: 0.16 });
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 64).scale(6.1, 4.6, 1).rotateX(-Math.PI / 2), pondMat);
+    pond.position.set(-66, 0.08, 2);
+    this.scene.add(pond);
+    this.fairyPond = pond;
+    const shore = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.1, 64).scale(6.1, 4.6, 1).rotateX(-Math.PI / 2), paint(0xb9c9b1));
+    shore.position.set(-66, 0.055, 2);
+    this.scene.add(shore);
+    const fallTex = canvasTexture(128, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#a4dfea';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 34; i++) {
+        const x = rnd() * w;
+        ctx.strokeStyle = `rgba(255,255,255,${0.18 + rnd() * 0.5})`;
+        ctx.lineWidth = 1 + rnd() * 5;
+        ctx.beginPath();
+        ctx.moveTo(x, -20);
+        ctx.bezierCurveTo(x + 10, h * 0.3, x - 8, h * 0.7, x + 4, h + 20);
+        ctx.stroke();
+      }
+    });
+    fallTex.wrapS = fallTex.wrapT = THREE.RepeatWrapping;
+    const fallMat = new THREE.MeshBasicMaterial({ color: 0xd8f7ff, map: fallTex, transparent: true, opacity: 0.82, depthWrite: false, side: THREE.DoubleSide });
+    const falls = new THREE.Mesh(new THREE.PlaneGeometry(7, 9), fallMat);
+    falls.rotation.y = Math.PI / 2;
+    falls.position.set(-71.05, 4.45, 2);
+    const fallsBack = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 9.3), fallMat.clone());
+    fallsBack.material.opacity = 0.36;
+    fallsBack.rotation.y = Math.PI / 2;
+    fallsBack.position.set(-71.18, 4.55, 2);
+    this.scene.add(fallsBack, falls);
+    this.waterfall = falls;
+    this.waterfallLayers = [falls, fallsBack];
+    this.fairyRipples = [];
+    for (let i = 0; i < 3; i++) {
+      const ripple = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe5ffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+      ripple.position.set(-68.9, 0.13 + i * 0.003, 2);
+      ripple.userData.phase = i / 3;
+      this.scene.add(ripple);
+      this.fairyRipples.push(ripple);
+    }
+    const crystalMat = glowMat(0xa7eff0, 0x48cfe0, 0.45, 1.8, { roughness: 0.2, metalness: 0.2 });
+    this.fairyCrystals = [];
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8;
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), crystalMat);
+      crystal.position.set(-66 + Math.cos(a) * 6.3, 0.55, 2 + Math.sin(a) * 4.8);
+      crystal.scale.set(0.65, 1.3 + rnd(), 0.65);
+      crystal.userData.baseY = crystal.position.y;
+      crystal.userData.phase = i;
+      this.scene.add(crystal);
+      this.fairyCrystals.push(crystal);
+    }
+
+    // 远处浮岛补出纵向空间，近处云雾与萤光提供动态层次。
+    for (const [i, [x, y, z, r]] of [[-65, 12, -19, 2.3], [-57, 15, 21, 2.8], [-75, 17, -8, 2.0]].entries()) {
+      const island = new THREE.Group();
+      const rock = new THREE.Mesh(new THREE.ConeGeometry(r, 3.6, 7), paint(0x7e8293));
+      rock.rotation.z = Math.PI;
+      rock.position.y = -1.5;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.95, r, 0.35, 7), paint(0x8fc5a2));
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), crystalMat);
+      gem.position.y = 1.05;
+      island.add(rock, top, gem);
+      island.position.set(x, y, z);
+      shadows(island);
+      this.scene.add(island);
+      this.fairyFloaters.push({ g: island, baseY: y, phase: i * 1.7 });
+    }
+    this.clouds = [];
+    const mistMat = new THREE.SpriteMaterial({ map: dotTexture(), color: 0xe7f4ff, transparent: true, opacity: 0.14, depthWrite: false });
+    for (let i = 0; i < 20; i++) {
+      const cloud = new THREE.Sprite(mistMat);
+      const high = i < 8;
+      cloud.position.set(-72 + rnd() * 44, high ? 8 + rnd() * 6 : 0.55 + rnd() * 0.65, high ? -23 + rnd() * 46 : (i % 2 ? -1 : 1) * (15 + rnd() * 8));
+      cloud.scale.set(high ? 9 + rnd() * 5 : 6 + rnd() * 4, high ? 3 + rnd() * 2 : 1.3 + rnd(), 1);
+      cloud.userData.baseX = cloud.position.x;
+      cloud.userData.baseY = cloud.position.y;
+      cloud.userData.phase = rnd() * TAU;
+      this.scene.add(cloud);
+      this.clouds.push(cloud);
+    }
+    const N = 180;
     const pos = new Float32Array(N * 3);
+    const colors = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
-      pos[i * 3] = -52 + (rnd() - 0.5) * 16;
-      pos[i * 3 + 1] = rnd() * 9;
-      pos[i * 3 + 2] = (rnd() - 0.5) * 16;
+      pos[i * 3] = -70 + rnd() * 40;
+      pos[i * 3 + 1] = 0.4 + rnd() * 9;
+      pos[i * 3 + 2] = -21 + rnd() * 42;
+      const c = new THREE.Color(i % 3 === 0 ? 0xffd2ec : i % 3 === 1 ? 0xffedac : 0xb6fff1);
+      colors.set([c.r, c.g, c.b], i * 3);
     }
     const pg = new THREE.BufferGeometry();
     pg.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.fairyPts = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffe9a8, size: 0.08, transparent: true, opacity: 0.8, depthWrite: false }));
+    pg.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    this.fairyPtBase = pos.slice();
+    this.fairyPts = new THREE.Points(pg, new THREE.PointsMaterial({ map: dotTexture(), color: 0xffffff, vertexColors: true, size: 0.2, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.scene.add(this.fairyPts);
-
-    // 瀑布与岩壁（尽头，不能下去）
-    const wall = new THREE.Group();
-    for (let i = 0; i < 12; i++) {
-      const rock = new THREE.Mesh(new THREE.BoxGeometry(3 + rnd() * 2, 6 + rnd() * 5, 3.4), paint(0x8a9298));
-      rock.position.set(-73.5, 3.4, -21 + i * 3.8);
-      rock.rotation.z = (rnd() - 0.5) * 0.12;
-      wall.add(rock);
-    }
-    shadows(wall);
-    this.scene.add(wall);
-    this.walls.push({ minX: -75, maxX: -71.5, minZ: -23, maxZ: 23 });
-    const falls = new THREE.Mesh(new THREE.PlaneGeometry(7, 9), new THREE.MeshBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
-    falls.position.set(-71.2, 4.2, 2);
-    this.scene.add(falls);
-    this.waterfall = falls;
-    const mist = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }));
-    mist.position.set(-70.5, 0.6, 2);
-    this.scene.add(mist);
 
     // 随机刷新的瓜球/生蚝
     const spawnCritter = () => {
@@ -1528,21 +1835,59 @@ export class World {
       d.product.scale.setScalar(1 + d.pulse * 0.18);
       d.ring.material.opacity = 0.28 + d.pulse * 0.5 + this.nightFactor * 0.14;
     }
-    // 相思树光效
+    // 仙境动态：树冠呼吸、灵灯摇摆、浮岛漂移、浅水涟漪和流动瀑布。
     if (this.acaiBlobs) {
-      for (let i = 0; i < this.acaiBlobs.length; i++) {
-        this.acaiBlobs[i].position.y += Math.sin(this.time * 1.2 + i) * 0.003;
+      for (const blob of this.acaiBlobs) {
+        blob.position.y = blob.userData.baseY + Math.sin(this.time * 1.1 + blob.userData.phase) * 0.075;
+        blob.rotation.y += dt * 0.025;
+      }
+    }
+    for (const l of this.fairyLanterns) {
+      l.g.rotation.z = Math.sin(this.time * 0.85 + l.phase) * 0.055;
+      l.g.rotation.x = Math.cos(this.time * 0.67 + l.phase) * 0.035;
+    }
+    for (const f of this.fairyFloaters) {
+      f.g.position.y = f.baseY + Math.sin(this.time * 0.55 + f.phase) * 0.32;
+      f.g.rotation.y = Math.sin(this.time * 0.18 + f.phase) * 0.08;
+    }
+    for (const c of this.clouds) {
+      c.position.x = c.userData.baseX + Math.sin(this.time * 0.08 + c.userData.phase) * 2.2;
+      c.position.y = c.userData.baseY + Math.sin(this.time * 0.23 + c.userData.phase) * 0.12;
+    }
+    if (this.fairyCrystals) {
+      for (const c of this.fairyCrystals) {
+        c.rotation.y += dt * 0.35;
+        c.position.y = c.userData.baseY + Math.sin(this.time * 1.25 + c.userData.phase) * 0.055;
       }
     }
     if (this.fairyPts) {
       const arr = this.fairyPts.geometry.attributes.position.array;
-      for (let i = 1; i < arr.length; i += 3) {
-        arr[i] -= dt * 0.35;
-        if (arr[i] < 0) arr[i] = 9;
+      const base = this.fairyPtBase;
+      for (let i = 0; i < arr.length; i += 3) {
+        const n = i / 3;
+        arr[i] = base[i] + Math.sin(this.time * 0.45 + n * 1.71) * 0.28;
+        arr[i + 1] = base[i + 1] + Math.sin(this.time * 0.7 + n * 0.83) * 0.32;
+        arr[i + 2] = base[i + 2] + Math.cos(this.time * 0.38 + n * 1.13) * 0.24;
       }
       this.fairyPts.geometry.attributes.position.needsUpdate = true;
+      this.fairyPts.material.opacity = 0.5 + this.nightFactor * 0.4;
     }
-    if (this.waterfall) this.waterfall.material.opacity = 0.68 + Math.sin(this.time * 7) * 0.06;
+    if (this.waterfall) {
+      this.waterfall.material.map.offset.y = -this.time * 0.72;
+      this.waterfall.material.opacity = 0.78 + Math.sin(this.time * 5) * 0.05;
+      this.waterfallLayers[1].material.opacity = 0.3 + Math.sin(this.time * 3.7) * 0.05;
+    }
+    if (this.fairyPond) {
+      this.fairyPond.material.map.offset.x = this.time * 0.018;
+      this.fairyPond.material.map.offset.y = Math.sin(this.time * 0.2) * 0.08;
+    }
+    if (this.fairyRipples) {
+      for (const r of this.fairyRipples) {
+        const u = (this.time * 0.24 + r.userData.phase) % 1;
+        r.scale.setScalar(0.65 + u * 3.0);
+        r.material.opacity = (1 - u) * 0.42;
+      }
+    }
     if (this.crystal) {
       this.crystal.rotation.y += dt * 0.6;
       this.crystal.position.y = 3.4 + Math.sin(this.time * 1.3) * 0.15;

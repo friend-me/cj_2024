@@ -77,7 +77,7 @@ PORT=8080 HOST=0.0.0.0 node server/server.mjs
 
 1. 在 `SKINS` 数组中新增条目，分配唯一 `id`、`code` 和颜色。
 2. 编写 `build(st)` 创建模型，必要时提供 `update(st, dt)`。
-3. 可选设置 `idlePose`、`portrait`、`theme` 和 `stageLight`。
+3. 可选设置 `idlePose`、`walkPose`、`portrait`、`theme` 和 `stageLight`。`walkPose(p, context)` 在通用步行周期之后运行，可为持物手增加独立的肩肘约束。
 4. 将 `TOTAL_SKINS` 增加到新的总数；未加入 `SKINS` 的槽位会自动显示为未解锁占位。
 5. 使用 `#skin=<id>` 可直接调试新角色的展示台。
 

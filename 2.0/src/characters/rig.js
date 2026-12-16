@@ -273,6 +273,8 @@ export class Stickman {
     w.rLegS = 0.1;
     w.lLegK = 0.05 + Math.max(0, c) * (1.0 + 0.5 * run) * amp;
     w.rLegK = 0.05 + Math.max(0, -c) * (1.0 + 0.5 * run) * amp;
+    // Skin-specific locomotion constraints (held tools, asymmetric poses, etc.).
+    this.def.walkPose?.(w, { phase: ph, move: amp, run, speed: this.speed, time: t });
 
     // --- blend idle / walk / air, then squash on landing ---
     const out = this._pose;

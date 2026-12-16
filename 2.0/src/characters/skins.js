@@ -359,6 +359,10 @@ function buildTSQ(st) {
 function updateTSQ(st, dt) {
   const t = st.time;
 
+  // 手腕补偿肩、肘的微小姿态变化，让长刀保持竖直，而不是围着握把画圈。
+  st.sword.rotation.x = -(st.rig.shoulderL.rotation.x + st.rig.elbowL.rotation.x);
+  st.sword.rotation.z = -st.rig.shoulderL.rotation.z;
+
   // wind: a steady "hero gust" toward the character's right-rear, plus turbulence and movement
   const gust = 0.7 + 0.3 * Math.sin(t * 1.7) + 0.18 * Math.sin(t * 3.9 + 1.0);
   _wind.set(-2.3 * gust, 0.8 + 0.5 * Math.sin(t * 2.3), -1.4 * gust);
@@ -667,6 +671,12 @@ export const SKINS = [
     portrait: { y: 1.46, dist: 1.9, yaw: 0.3, pitch: 0.08 },
     theme: { top: '#080307', bottom: '#47101c', rim: '#ff4d5e', glow: '#ffd27a', portrait: '#5a1826' },
     build: buildTSQ,
+    walkPose: (p, { phase: ph, run }) => {
+      // 负重持刀手只保留约 5° 的肩部随步摆动；肘部稳定，避免长刀变成节拍器。
+      p.lArmF = -Math.sin(ph) * 0.085 * (1 + run * 0.2);
+      p.lArmS = 0.3;
+      p.lArmE = 0.045 + Math.max(0, Math.sin(ph)) * 0.025;
+    },
     idlePose: (p) => {
       p.lArmS = 0.3; // sword arm
       p.lArmE = 0;
