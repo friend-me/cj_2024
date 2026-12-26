@@ -4,6 +4,7 @@
 - [[Getting-Started|玩法指南]]
 - [[World-Map|世界地图]]
 - [[Time-and-Day-Night|世界时间与昼夜]]
+- [[Travel-and-Collection|传送与收藏集]]
 
 **游戏资料**
 

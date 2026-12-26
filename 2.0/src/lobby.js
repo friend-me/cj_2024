@@ -26,6 +26,9 @@ const HOMES = {
   hyz: { x: -9.0, z: -9, yaw: Math.PI / 2 },
   tsq: { x: 2.3, z: -24.5, yaw: -1.25 },
   czy: { x: 8.6, z: 14, yaw: -Math.PI / 2 },
+  dl: { x: 4.5, z: -5, yaw: -1.1 },
+  chh: { x: -4.5, z: 22, yaw: 1.2 },
+  zah: { x: 4.5, z: 34, yaw: -2.2 },
 };
 
 const _v = new THREE.Vector3();

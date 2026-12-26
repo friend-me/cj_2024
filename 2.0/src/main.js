@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Input } from './input.js';
 import { World } from './world.js';
 import { Showcase } from './showcase.js';
@@ -10,6 +15,8 @@ import { systems } from './systems.js';
 import { SKINS, getSkin } from './characters/skins.js';
 import { auth } from './auth.js';
 import { AuthUI } from './authui.js';
+import { FastTravelUI } from './fasttravel.js';
+import { CollectionUI } from './collection.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('gl');
@@ -54,6 +61,42 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 pmrem.dispose();
 
+/** 收尾调色：轻微提升饱和与对比、加暖调和暗角，别把 UI 之外的画面压成灰片。 */
+const AtmosphereShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uVignette: { value: 0.24 },
+    uSaturation: { value: 1.07 },
+    uContrast: { value: 1.035 },
+    uWarm: { value: 0.008 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uVignette;
+    uniform float uSaturation;
+    uniform float uContrast;
+    uniform float uWarm;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      vec3 col = c.rgb;
+      float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(lum), col, uSaturation);
+      col = (col - 0.5) * uContrast + 0.5;
+      col.r += uWarm;
+      col.b -= uWarm * 0.6;
+      float v = 1.0 - smoothstep(0.26, 0.78, length(vUv - 0.5));
+      col *= mix(1.0 - uVignette, 1.0, v);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);
+    }`,
+};
+
 /* ---------- world + ui ---------- */
 const input = new Input(canvas, { joyBase: $('joyBase'), joyKnob: $('joyKnob'), jumpBtn: $('btnJump'), actBtn: $('btnAct') });
 
@@ -70,6 +113,29 @@ const world = new World({ envTex, shadowSize: isTouch ? 1024 : 2048 });
 world.setEquipped(app.equippedId);
 world.oyster = oyster;
 
+/* ---------- 大厅渲染管线 ----------
+   之前大厅是直出 renderer.render，纯色几何体在 flat 光照下显得很“塑料”。
+   现在走 MSAA 离屏目标 + 克制泛光 + 色调收尾；任何一步失败都退回直接渲染。 */
+let worldComposer = null;
+try {
+  const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+    type: THREE.HalfFloatType,
+    samples: isTouch ? 0 : 4, // 补回后处理会丢掉的多重采样抗锯齿
+  });
+  worldComposer = new EffectComposer(renderer, rt);
+  worldComposer.setPixelRatio(renderer.getPixelRatio());
+  worldComposer.setSize(window.innerWidth, window.innerHeight);
+  worldComposer.addPass(new RenderPass(world.scene, world.camera));
+  worldComposer.addPass(new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    isTouch ? 0.2 : 0.3, 0.55, 0.86,
+  ));
+  worldComposer.addPass(new OutputPass());
+  worldComposer.addPass(new ShaderPass(AtmosphereShader));
+} catch (e) {
+  worldComposer = null;
+}
+
 const fade = $('fade');
 const startOverlay = $('startOverlay');
 
@@ -81,6 +147,8 @@ const ui = new UI({
   onVisit: (id) => world.enterRoom(id),
 });
 world.ui = ui; // World 构造早于 UI 创建，这里补上引用
+const fastTravel = new FastTravelUI({ onTravel: travelTo, getCurrent: () => world.zoneName() });
+const collection = new CollectionUI();
 ui.onTankChange = () => {
   if (world.area !== 'world') world.refreshTank(world.area); // 放生后生态管同步更新
 };
@@ -97,6 +165,8 @@ function updateProfileHud() {
 ui.onProfile = updateProfileHud;
 ui.onLogout = () => {
   app.authed = false;
+  fastTravel.close();
+  collection.close();
   startOverlay.classList.add('hidden');
   $('mobile').classList.add('hidden');
   authui.show('login');
@@ -218,7 +288,7 @@ function enterLobby() {
 }
 
 function openSkins() {
-  if (app.screen === 'skin' || ui.modalOpen || oyster.active || !app.authed) return;
+  if (app.screen === 'skin' || overlaysBusy() || !app.authed) return;
   transition(enterSkinScreen);
 }
 
@@ -263,6 +333,8 @@ function updateHud() {
 }
 
 function showStart(again) {
+  if (fastTravel.isOpen) fastTravel.close();
+  if (collection.isOpen) collection.close();
   $('btnStartLabel').textContent = again ? '继续探索' : '进入世界';
   $('startTips').textContent = again ? '世界已暂停。调整好状态，随时继续你的故事。' : '调整视角，选择角色，然后继续你的故事。';
   startOverlay.classList.remove('hidden');
@@ -312,6 +384,36 @@ document.addEventListener('pointerdown', (e) => {
 $('btnSkins').addEventListener('click', openSkins);
 $('btnStartSkins').addEventListener('click', openSkins);
 
+/* ---------- 全图传送 & 收藏集 ---------- */
+/** 传送界面确认后的落点执行；世界坐标由 travel-data.js 统一维护。 */
+function travelTo(id) {
+  if (!world.teleportTo(id)) return;
+  startOverlay.classList.add('hidden');
+  app.paused = false;
+  input.clearPresses();
+}
+
+function overlaysBusy() {
+  return ui.modalOpen || ui.profileOpen || oyster.active || fastTravel.isOpen || collection.isOpen;
+}
+
+function openTravel() {
+  if (app.screen !== 'lobby' || !app.authed || ui.modalOpen || ui.profileOpen || oyster.active) return;
+  if (collection.isOpen) collection.close();
+  setTimePanel(false);
+  fastTravel.open();
+}
+function openCollection() {
+  if (app.screen !== 'lobby' || !app.authed || ui.modalOpen || ui.profileOpen || oyster.active) return;
+  if (fastTravel.isOpen) fastTravel.close();
+  setTimePanel(false);
+  collection.open();
+}
+$('btnTeleport').addEventListener('click', openTravel);
+$('btnStartTeleport').addEventListener('click', openTravel);
+$('btnCollection').addEventListener('click', openCollection);
+$('btnStartCollection').addEventListener('click', openCollection);
+
 $('btnStart').addEventListener('click', () => {
   startOverlay.classList.add('hidden');
   app.paused = false;
@@ -327,9 +429,29 @@ input.onKeyDown = (e) => {
     setTimePanel(false);
     return;
   }
+  // 全屏界面优先吃掉 Esc，避免一次按键顺带把游戏也暂停了
+  if (e.code === 'Escape' && (fastTravel.isOpen || collection.isOpen)) {
+    fastTravel.close();
+    collection.close();
+    return;
+  }
   if (e.code === 'KeyT') {
-    if (app.screen === 'lobby' && !ui.modalOpen && !ui.profileOpen && !oyster.active) {
+    if (app.screen === 'lobby' && !overlaysBusy()) {
       setTimePanel(timePanel.classList.contains('hidden'));
+    }
+    return;
+  }
+  if (e.code === 'KeyM') {
+    if (app.screen === 'lobby' && app.authed && !oyster.active) {
+      if (fastTravel.isOpen) fastTravel.close();
+      else if (!ui.modalOpen && !ui.profileOpen) openTravel();
+    }
+    return;
+  }
+  if (e.code === 'KeyC') {
+    if (app.screen === 'lobby' && app.authed && !oyster.active) {
+      if (collection.isOpen) collection.close();
+      else if (!ui.modalOpen && !ui.profileOpen) openCollection();
     }
     return;
   }
@@ -381,7 +503,7 @@ canvas.addEventListener('pointerdown', (e) => {
     dragX = e.clientX;
     showcase.dragging = true;
     canvas.classList.add('grabbing');
-  } else if (app.screen === 'lobby' && !isTouch && app.authed && !ui.modalOpen && !ui.profileOpen && !oyster.active) {
+  } else if (app.screen === 'lobby' && !isTouch && app.authed && !overlaysBusy()) {
     // 按住鼠标拖动转视角：不锁定指针，松开即停
     input.dragLook = true;
     canvas.classList.add('grabbing');
@@ -424,6 +546,10 @@ function resize() {
   const h = window.innerHeight;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2));
   renderer.setSize(w, h);
+  if (worldComposer) {
+    worldComposer.setPixelRatio(renderer.getPixelRatio());
+    worldComposer.setSize(w, h);
+  }
   world.resize(w, h);
   showcase.resize(w, h);
   // 生蚝画布用固定内部分辨率（CSS 负责适配屏幕）。以前按 getBoundingClientRect 量，
@@ -447,7 +573,7 @@ function frame(now) {
 
   if (app.screen === 'lobby') {
     input.touchEnabled = true;
-    if (!timePanel.classList.contains('hidden') && (oyster.active || ui.modalOpen || ui.profileOpen)) setTimePanel(false);
+    if (!timePanel.classList.contains('hidden') && overlaysBusy()) setTimePanel(false);
     if (oyster.active) {
       // 小游戏期间世界暂停；清掉期间攒下的输入，回去不会突然跳一下
       input.consumeJump();
@@ -458,9 +584,10 @@ function frame(now) {
       $('oysterWrap').classList.remove('hidden');
     } else {
       $('oysterWrap').classList.add('hidden');
-      const paused = app.paused || ui.modalOpen || ui.profileOpen || !app.authed;
+      const paused = app.paused || overlaysBusy() || !app.authed;
       world.update(dt, input, { active: !paused });
-      renderer.render(world.scene, world.camera);
+      if (worldComposer) worldComposer.render(dt);
+      else renderer.render(world.scene, world.camera);
     }
   } else {
     showcase.update(dt);

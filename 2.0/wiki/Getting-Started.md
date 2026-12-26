@@ -44,6 +44,8 @@ PORT=8080 node server/server.mjs
 | 互动 / 拾取 | E | “互动”按钮 |
 | 打开皮肤界面 | K；也可用皮肤按钮 | HUD 右上角按钮 |
 | 打开世界时间 | T；也可用时钟按钮 | HUD 右上角时钟按钮 |
+| 打开全图传送 | M；也可用传送按钮 | HUD 右上角传送按钮 |
+| 打开收藏集 | C；也可用收藏按钮 | HUD 右上角收藏按钮 |
 | 关闭界面 / 暂停 | Esc | 各页面的关闭按钮 |
 
 说明：
@@ -52,7 +54,8 @@ PORT=8080 node server/server.mjs
 - 鼠标只负责拖动视角，**不会锁定指针**，松开鼠标即停止旋转。
 - 皮肤展示台支持鼠标拖动旋转角色、滚轮缩放。
 - 角色图鉴的快捷入口是 K；Tab 和 B 在代码中也被监听，但 K 最稳妥。
-- Esc 会依次关闭时间面板、个人主页、小游戏、弹窗和皮肤界面；在大厅中则用于暂停/继续。
+- Esc 会依次关闭时间面板、全图传送 / 收藏集、个人主页、小游戏、弹窗和皮肤界面；在大厅中则用于暂停/继续。
+- 赶路时按 M 打开 [[Travel-and-Collection|全图传送]]，八个区域可直达；按 C 浏览目前全是占位条目的收藏集。
 - 想看日落就按 T 打开 [[Time-and-Day-Night|世界时间]]，拖到 18:00 左右。
 
 ## 推荐的第一条路线
@@ -84,6 +87,9 @@ http://localhost:3000/#skin=qzl
 http://localhost:3000/#skin=hyz
 http://localhost:3000/#skin=tsq
 http://localhost:3000/#skin=czy
+http://localhost:3000/#skin=dl
+http://localhost:3000/#skin=chh
+http://localhost:3000/#skin=zah
 ```
 
 详见 [[Characters|角色图鉴]]。

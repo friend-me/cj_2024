@@ -605,6 +605,154 @@ function updateCZY(st, dt) {
   st.bits.update(dt, _v, st.speed);
 }
 
+/* ======================= 窃取者 ======================= */
+
+function buildDL(st) {
+  const { rig } = st;
+
+  //  curved blindfold around the eyes; the floating props in the sketch are stage-only and omitted.
+  const mask = new THREE.Mesh(
+    geo('dlMask', () => new THREE.SphereGeometry(RIG.headR + 0.006, 40, 10, Math.PI / 2 - 1.08, 2.16, Math.PI / 2 - 0.19, 0.38)),
+    PAINT('dlMask', 0x302b25, { side: THREE.DoubleSide }),
+  );
+  rig.head.add(mask);
+  const knot = new THREE.Mesh(ballGeo(0.043, 14, 10), PAINT('dlMask', 0x302b25));
+  knot.position.set(-0.17, 0.025, -0.085);
+  rig.head.add(knot);
+
+  // Short, ragged cape behind the shoulders. Its top edge is the pivot for a subtle sway.
+  const cape = new THREE.Mesh(
+    geo('dlCape', () => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.13, 0);
+      sh.lineTo(0.13, 0);
+      sh.lineTo(0.22, -0.7);
+      sh.lineTo(0.1, -0.62);
+      sh.lineTo(0.04, -0.94);
+      sh.lineTo(-0.09, -0.8);
+      sh.lineTo(-0.22, -1.08);
+      sh.lineTo(-0.34, -0.76);
+      sh.lineTo(-0.46, -0.88);
+      sh.lineTo(-0.37, -0.3);
+      sh.closePath();
+      return new THREE.ShapeGeometry(sh);
+    }),
+    PAINT('dlCape', 0xb68116, { side: THREE.DoubleSide }),
+  );
+  cape.position.set(-0.015, RIG.torso - 0.035, -0.075);
+  rig.spine.add(cape);
+  st.dlCape = cape;
+}
+
+function updateDL(st) {
+  st.dlCape.rotation.x = -0.06 + Math.sin(st.time * 1.7) * 0.025 - Math.min(st.speed, 5) * 0.018;
+  st.dlCape.rotation.z = Math.sin(st.time * 1.15) * 0.025;
+}
+
+/* ======================= 投机者 ======================= */
+
+function buildCHH(st) {
+  const { rig } = st;
+  const earGeo = geo('chhEar', () => new THREE.ConeGeometry(0.073, 0.23, 4));
+  const earMat = PAINT('chhEar', 0x513273);
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(earGeo, earMat);
+    ear.position.set(side * 0.12, 0.205, -0.012);
+    ear.rotation.z = -side * 0.25;
+    ear.rotation.y = Math.PI / 4;
+    rig.head.add(ear);
+  }
+
+  // Open smile + two little fangs. The two large hands behind the sketch are deliberately absent.
+  const grin = new THREE.Group();
+  const dark = PAINT('chhMouth', 0x1b1028, { side: THREE.DoubleSide });
+  const mouthMesh = new THREE.Mesh(
+    geo('chhMouth', () => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.058, 0.025);
+      sh.quadraticCurveTo(0, 0.043, 0.058, 0.025);
+      sh.lineTo(0.026, -0.035);
+      sh.quadraticCurveTo(0, -0.052, -0.026, -0.035);
+      sh.closePath();
+      return new THREE.ShapeGeometry(sh);
+    }),
+    dark,
+  );
+  grin.add(mouthMesh);
+  const fangGeo = geo('chhFang', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.012, 0.018);
+    sh.lineTo(0.012, 0.018);
+    sh.lineTo(0, -0.018);
+    sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  });
+  for (const side of [-1, 1]) {
+    const fang = new THREE.Mesh(fangGeo, PAINT('chhFang', 0xfff5df, { side: THREE.DoubleSide }));
+    fang.position.set(side * 0.031, 0.013, 0.003);
+    grin.add(fang);
+  }
+  rig.head.add(onHead(grin, 0, -0.06));
+}
+
+/* ======================= 后室者 ======================= */
+
+let _zahFace = null;
+function zahFaceTexture() {
+  if (!_zahFace) {
+    _zahFace = canvasTexture(256, 128, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = '900 100px "Arial Black", "Segoe UI Black", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#e8edf2';
+      ctx.fillText('67', w / 2, h / 2 + 4);
+    });
+  }
+  return _zahFace;
+}
+
+function buildZAH(st) {
+  const { rig } = st;
+  const furGeo = geo('zahFur', () => new THREE.ConeGeometry(0.055, 0.36, 5).rotateX(Math.PI));
+  const darkFur = PAINT('zahFur', 0x343640);
+  const silverFur = PAINT('zahFurSilver', 0x727985);
+  st.zahFur = [];
+  const addFur = (parent, x, y, z, scale, lean, phase, silver = false) => {
+    const f = new THREE.Mesh(furGeo, silver ? silverFur : darkFur);
+    f.position.set(x, y, z);
+    f.scale.set(0.85 + (phase % 3) * 0.08, scale, 0.9);
+    f.rotation.z = lean;
+    parent.add(f);
+    st.zahFur.push({ mesh: f, lean, phase });
+  };
+
+  // A shaggy mane wraps the sides and back, leaving the front clear for the 67 marking.
+  for (let i = 0; i < 16; i++) {
+    const a = lerp(0.88, TAU - 0.88, i / 15);
+    addFur(rig.head, Math.sin(a) * 0.17, -0.055 - (i % 3) * 0.025, Math.cos(a) * 0.17, 1.05 + (i % 4) * 0.13, Math.sin(a) * 0.2, i * 0.7, i % 5 === 0);
+  }
+  // Long body fur turns the plain stick figure into a hairy creature rather than a labelled ball.
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU;
+    addFur(rig.spine, Math.sin(a) * 0.065, 0.39 - (i % 2) * 0.08, Math.cos(a) * 0.065, 1.1 + (i % 3) * 0.16, Math.sin(a) * 0.12, 12 + i, i % 6 === 0);
+  }
+  for (const [joint, sign] of [[rig.shoulderL, 1], [rig.shoulderR, -1], [rig.hipL, 1], [rig.hipR, -1]]) {
+    addFur(joint, sign * 0.015, -0.18, -0.025, 0.9, -sign * 0.08, 25 + sign, false);
+    addFur(joint, -sign * 0.025, -0.3, 0.02, 0.72, sign * 0.08, 28 + sign, true);
+  }
+
+  const face = new THREE.Mesh(
+    geo('zahFace', () => new THREE.PlaneGeometry(0.255, 0.128)),
+    mat('zahFace', () => new THREE.MeshBasicMaterial({ map: zahFaceTexture(), transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })),
+  );
+  rig.head.add(onHead(face, 0, -0.005));
+}
+
+function updateZAH(st) {
+  for (const f of st.zahFur) f.mesh.rotation.z = f.lean + Math.sin(st.time * 1.6 + f.phase) * 0.025;
+}
+
 /* ======================= the list ======================= */
 
 export const TOTAL_SKINS = 9;
@@ -713,6 +861,77 @@ export const SKINS = [
       p.headRX = 0.06;
     },
     update: updateCZY,
+  },
+  {
+    id: 'dl',
+    name: '窃取者',
+    code: 'DL',
+    en: 'THE PILFERER',
+    type: '普通',
+    tagline: '擦肩而过，东西易主。',
+    body: '#F2C94C',
+    accent: '#ffe28a',
+    labelY: 2.28,
+    portrait: { y: 1.49, dist: 1.95, yaw: 0.28, pitch: 0.08 },
+    theme: { top: '#100d03', bottom: '#55400b', rim: '#ffd75e', glow: '#ffe28a', portrait: '#665016' },
+    build: buildDL,
+    idlePose: (p) => {
+      p.lArmS = 0.3;
+      p.rArmS = 0.3;
+      p.lArmE = 0.12;
+      p.rArmE = 0.12;
+      p.lLegS = 0.14;
+      p.rLegS = 0.14;
+      p.headRZ = -0.025;
+    },
+    update: updateDL,
+  },
+  {
+    id: 'chh',
+    name: '投机者',
+    code: 'CHH',
+    en: 'THE SPECULATOR',
+    type: '普通',
+    tagline: 'yes 或 no，全看这一把。',
+    body: '#8250C8',
+    accent: '#c2a56a',
+    labelY: 2.48,
+    portrait: { y: 1.53, dist: 1.95, yaw: 0.2, pitch: 0.07 },
+    theme: { top: '#0b0614', bottom: '#321b4c', rim: '#b185ed', glow: '#c2a56a', portrait: '#432663' },
+    build: buildCHH,
+    idlePose: (p) => {
+      p.lArmS = 0.32;
+      p.rArmS = 0.32;
+      p.lArmE = 0.1;
+      p.rArmE = 0.1;
+      p.lLegS = 0.15;
+      p.rLegS = 0.15;
+      p.headRX = 0.025;
+    },
+  },
+  {
+    id: 'zah',
+    name: '后室者',
+    code: 'ZAH',
+    en: 'THE BACKROOMS',
+    type: '普通',
+    tagline: '长毛深处，只写着 67。',
+    body: '#1B1B21',
+    accent: '#c8ced8',
+    labelY: 2.48,
+    portrait: { y: 1.48, dist: 1.95, yaw: 0, pitch: 0.06 },
+    theme: { top: '#050609', bottom: '#242831', rim: '#b8c2cf', glow: '#c8ced8', portrait: '#303540' },
+    build: buildZAH,
+    idlePose: (p) => {
+      p.lArmS = 0.24;
+      p.rArmS = 0.24;
+      p.lArmE = 0.16;
+      p.rArmE = 0.16;
+      p.lLegS = 0.13;
+      p.rLegS = 0.13;
+      p.headRZ = 0.015;
+    },
+    update: updateZAH,
   },
 ];
 

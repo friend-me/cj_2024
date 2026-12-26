@@ -96,6 +96,51 @@ function magicCircleTexture() {
   });
 }
 
+function speculatorCodeTexture() {
+  return canvasTexture(1400, 900, (ctx, w, h) => {
+    ctx.fillStyle = '#0d0917';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#8f68bd';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(12, 12, w - 24, h - 24);
+    ctx.fillStyle = '#191125';
+    ctx.fillRect(12, 12, w - 24, 88);
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = ['#b77cda', '#c2a56a', '#735496'][i];
+      ctx.beginPath();
+      ctx.arc(54 + i * 42, 56, 11, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#c9b8dc';
+    ctx.font = '28px Consolas, "Courier New", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('speculator.cpp', 194, 57);
+
+    const lines = [
+      '#include<bits/stdc++.h>',
+      'using namespace std;',
+      'int main(){',
+      '  int n;',
+      '  cin >> n;',
+      '  while(n--){',
+      '    srand(time(0));',
+      '    if(rand()%2) cout << "yes";',
+      '    else cout << "no";',
+      '  }',
+      '  return 0;',
+      '}',
+    ];
+    ctx.font = '34px Consolas, "Courier New", monospace';
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillStyle = '#5c486f';
+      ctx.fillText(String(i + 1).padStart(2, '0'), 54, 148 + i * 57);
+      ctx.fillStyle = i === 7 || i === 8 ? '#e2c98f' : '#e6dcf0';
+      ctx.fillText(lines[i], 126, 148 + i * 57);
+    }
+  });
+}
+
 export class Showcase {
   constructor({ renderer, envTex, getPortraits }) {
     this.renderer = renderer;
@@ -221,6 +266,15 @@ export class Showcase {
     }
     this.ringGroup.add(this.rays);
 
+    // CHH 专属背景屏：只展示草稿要求的 C++ 代码，不添加草图背后的两只手。
+    this.codePanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.6, 3.6),
+      new THREE.MeshBasicMaterial({ map: speculatorCodeTexture(), toneMapped: false, fog: false, side: THREE.DoubleSide }),
+    );
+    this.codePanel.position.set(0, 2.35, -3.65);
+    this.codePanel.visible = false;
+    s.add(this.codePanel);
+
     // spotlight cone + a light pillar used for the equip flash
     const coneTex = canvasTexture(16, 128, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -345,6 +399,9 @@ export class Showcase {
     const T = this.theme;
     const def = getSkin(this.currentId);
     const cols = themeColors(def);
+    const showCode = def.id === 'chh';
+    this.codePanel.visible = showCode;
+    this.ringGroup.visible = !showCode; // 给代码屏让位，避免光圈和正文叠成一团
     for (const g of this.glowMats) g.mat.color.copy(T.glow).multiplyScalar(g.k);
     this.rim.color.copy(T.rim);
     this.pRim.color.copy(T.rim);

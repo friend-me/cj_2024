@@ -9,6 +9,7 @@
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/redesign.css" />
+  <link rel="stylesheet" href="css/features.css" />
   <script src="config.js"></script>
   <script>
     window.__errs = [];
@@ -39,6 +40,8 @@
       <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
       <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
       <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M8 10l4 4 4-4"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6zM9 3v15M15 6v15"/></symbol>
+      <symbol id="i-collection" viewBox="0 0 24 24"><path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2V3z"/><path d="M5 17h14M9 3v14M12 8h4M12 12h4"/></symbol>
     </defs>
   </svg>
 
@@ -75,9 +78,11 @@
         </section>
       </div>
       <button id="btnSkins" class="btn-hud skin-trigger" type="button"><svg class="icon"><use href="#i-shirt"></use></svg><span>角色</span><kbd>K</kbd></button>
+      <button id="btnCollection" class="btn-hud collection-trigger" type="button" title="收藏集（C）"><svg class="icon"><use href="#i-collection"></use></svg><span>收藏</span><kbd>C</kbd></button>
+      <button id="btnTeleport" class="btn-hud teleport-trigger" type="button" title="全图传送（M）"><svg class="icon"><use href="#i-map"></use></svg><span>传送</span><kbd>M</kbd></button>
     </div>
     <div class="hud-bl" id="hudHints">
-      <span><kbd>WASD</kbd> 移动</span><span><kbd>拖动</kbd> 视角</span><span><kbd>空格</kbd> 跳跃</span><span><kbd>E</kbd> 互动</span><span><kbd>Shift</kbd> 奔跑</span>
+      <span><kbd>WASD</kbd> 移动</span><span><kbd>拖动</kbd> 视角</span><span><kbd>空格</kbd> 跳跃</span><span><kbd>E</kbd> 互动</span><span><kbd>Shift</kbd> 奔跑</span><span><kbd>F</kbd> 技能</span><span><kbd>Q</kbd> 震地</span>
     </div>
     <div id="zoneBanner" role="status"></div>
     <div id="ePrompt" role="status"></div>
@@ -140,6 +145,7 @@
         <div class="start-journey" aria-label="玩法推荐"><div><b>01</b><span>逛步行街<small>走进商店，靠近商品购买</small></span></div><div><b>02</b><span>布置日常<small>回家看看生态管和宠物</small></span></div><div><b>03</b><span>追一场日落<small>点击右上角时钟调整时间</small></span></div></div>
         <p id="startTips" class="start-tips">调整视角，选择角色，然后继续你的故事。</p>
         <div class="start-row"><button id="btnStart" class="btn-gold" type="button"><svg class="icon"><use href="#i-play"></use></svg><span id="btnStartLabel">进入世界</span></button><button id="btnStartSkins" class="btn-ghost" type="button"><svg class="icon"><use href="#i-shirt"></use></svg><span>选择角色</span></button></div>
+        <div class="start-row start-utilities"><button id="btnStartTeleport" class="btn-ghost" type="button"><svg class="icon"><use href="#i-map"></use></svg><span>全图传送</span></button><button id="btnStartCollection" class="btn-ghost" type="button"><svg class="icon"><use href="#i-collection"></use></svg><span>收藏集</span></button></div>
       </div>
       <footer class="start-footer"><span><i class="status-dot"></i>本地存档已就绪</span><div class="start-controls"><span><kbd>WASD</kbd>移动</span><span><kbd>E</kbd>互动</span><span><kbd>T</kbd>时间</span></div><b>V 2.0</b></footer>
     </section>
@@ -156,6 +162,46 @@
     <section class="skin-info" id="skinInfo"><div class="skin-selected">SELECTED CHARACTER</div><div class="skin-code" id="skinCode">QZL</div><h1 class="skin-name" id="skinName">RP狂魔</h1><div class="skin-sub"><span id="skinEn">RP MANIAC</span><span class="sep"></span><span id="skinType">普通皮肤</span></div><p class="skin-tagline" id="skinTagline"></p></section>
     <button id="btnEquip" class="btn-equip" type="button"><svg class="icon"><use href="#i-check"></use></svg><span id="equipLabel">穿戴</span></button>
     <div class="skin-hint"><span>拖动旋转</span><i></i><span>滚轮缩放</span><i></i><span><kbd>ESC</kbd> 返回</span></div>
+  </div>
+
+  <!-- 全图传送 -->
+  <div id="teleportScreen" class="layer hidden" role="dialog" aria-modal="true" aria-labelledby="teleportTitle">
+    <section class="teleport-card">
+      <header class="teleport-head"><div><span>WORLD TRANSIT / 2024</span><h2 id="teleportTitle">全图传送</h2><p>选一个地方，剩下的路交给地图。</p></div><button id="teleportClose" class="icon-button" type="button" aria-label="关闭全图传送"><svg class="icon"><use href="#i-x"></use></svg></button></header>
+      <div class="teleport-layout">
+        <div id="travelMap" class="travel-map" aria-label="码力王国传送地图">
+          <div class="travel-map-grid" aria-hidden="true"></div>
+          <svg class="travel-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 8L50 88M18 49H82M50 27L66 32"/><path class="route-soft" d="M18 49Q34 35 50 48Q68 61 82 49M50 48Q38 65 50 88"/></svg>
+          <span class="travel-map-label label-north">NORTH / 北</span><span class="travel-map-label label-west">CLOUD VALLEY</span><span class="travel-map-label label-east">CCF TERRITORY</span><span class="travel-map-label label-south">LAKESIDE / 湖畔</span>
+          <div class="travel-map-compass" aria-hidden="true"><b>N</b><i></i></div>
+        </div>
+        <aside class="travel-side">
+          <div class="travel-current"><small>CURRENT POSITION</small><span>当前位置</span><b id="travelCurrent">中央广场</b></div>
+          <div class="travel-selected"><small id="travelSelectedIndex">DESTINATION / 04</small><h3 id="travelSelectedTitle">中央广场</h3><span id="travelSelectedEn">CENTRAL PLAZA</span><p id="travelSelectedHint">喷泉、交通枢纽与出生点</p><button id="travelConfirm" class="travel-confirm" type="button"><svg class="icon"><use href="#i-map"></use></svg><span>确认传送</span><b>→</b></button></div>
+          <div id="travelDestinations" class="travel-destinations" aria-label="全部传送点"></div>
+        </aside>
+      </div>
+      <footer class="teleport-foot"><span><i></i>所有区域均可直接前往，无需解锁</span><span><kbd>M</kbd> 地图 <kbd>ESC</kbd> 关闭</span></footer>
+    </section>
+  </div>
+
+  <!-- 收藏集：当前所有条目均为占位内容 -->
+  <div id="collectionScreen" class="layer hidden" role="dialog" aria-modal="true" aria-labelledby="collectionTitle">
+    <section class="collection-card">
+      <header class="collection-head"><div class="collection-brand"><span class="collection-mark">CJ</span><div><small>CHONGJIANG ARCHIVE</small><h2 id="collectionTitle">收藏集</h2></div></div><div class="collection-completion"><span>COLLECTION RATE</span><b>00 <i>/</i> <span id="collectionTotal">24</span></b><div><i></i></div></div><button id="collectionClose" class="collection-close" type="button" aria-label="关闭收藏集"><svg class="icon"><use href="#i-x"></use></svg></button></header>
+      <div class="collection-layout">
+        <aside id="collectionTabs" class="collection-tabs" aria-label="收藏品分类"></aside>
+        <section class="collection-browser">
+          <div class="collection-browser-head"><div><small>ARCHIVE LIST</small><h3 id="collectionCategoryTitle">王国见闻</h3><span id="collectionCategoryEn">WORLD NOTES</span></div><p>当前版本仅展示占位条目</p></div>
+          <div id="collectionGrid" class="collection-grid" aria-label="收藏品条目"></div>
+        </section>
+        <aside class="collection-detail">
+          <div id="collectionDetailVisual" class="collection-detail-visual" data-code="A01"><span>NO DATA</span><i></i><b>PLACEHOLDER</b></div>
+          <div class="collection-detail-copy"><small id="collectionDetailCode">ARCHIVE / A-001</small><h3 id="collectionDetailTitle">未收录档案</h3><p id="collectionDetailText">这里是收藏品内容占位符。</p><div><span id="collectionDetailMeta">王国见闻 · 占位条目 1 / 6</span><b>待收录</b></div></div>
+        </aside>
+      </div>
+      <footer class="collection-foot"><span>档案、插图与获得方式将在后续版本收录</span><span><kbd>C</kbd> 收藏集 <kbd>ESC</kbd> 返回</span></footer>
+    </section>
   </div>
 
   <!-- 非商店类互动面板 -->

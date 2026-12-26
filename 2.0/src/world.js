@@ -6,6 +6,7 @@ import { Critter, birdMesh, melonMesh, oysterMesh } from './creatures.js';
 import { toonMat, canvasTexture, roundRect, makeSky, labelSprite, dotTexture, rng, clamp, damp, lerp, wrapAngle, TAU } from './util.js';
 import { WorldClock } from './time.js';
 import { SHOP_GOODS } from './shop.js';
+import { getTravelSpot } from './travel-data.js';
 
 /**
  * The open world: 广场 (center) / 步行街·人间 (north) / 居民小区+湖 (south) /
@@ -18,7 +19,12 @@ const JUMP_V = 6.6;
 const GRAVITY = 18;
 const SENS = 0.0023;
 const ROOM_Y = 60;
-const BOUND = { x: 84, z: 84 };
+const BOUND = { x: 84, z: 104 }; // z 放宽到 104，给步行街后方的试炼场留地方
+const CAM_PAD = 0.35; // 相机碰撞时把墙体盒向外扩，避免第三视角贴脸穿墙看到外面
+const SKILLS = {
+  slash: { id: 'slash', name: '挥砍', cd: 0.45, dmg: 25, range: 3.2, angle: 1.1, aoe: false },
+  quake: { id: 'quake', name: '震地', cd: 2.4, dmg: 55, range: 5.0, aoe: true },
+};
 
 const HOMES = [
   { id: 'qzl', name: 'RP狂魔', x: -16, z: -30, side: -1, color: 0x3a56d6, accent: '#ffc53d' },
@@ -103,12 +109,65 @@ function pavingTexture(base, grout, cells = 4) {
     const s = w / cells;
     for (let y = 0; y < cells; y++) {
       for (let x = 0; x < cells; x++) {
-        ctx.fillStyle = css(new THREE.Color(base).multiplyScalar(0.96 + r() * 0.08));
-        ctx.fillRect(x * s + 2, y * s + 2, s - 4, s - 4);
+        const bx = x * s + 2;
+        const by = y * s + 2;
+        const bw = s - 4;
+        const bh = s - 4;
+        ctx.fillStyle = css(new THREE.Color(base).multiplyScalar(0.9 + r() * 0.18));
+        ctx.fillRect(bx, by, bw, bh);
+        // 顶边高光 + 底边阴影：给平铺地砖一点厚度
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.fillRect(bx, by, bw, 1.5);
+        ctx.fillStyle = 'rgba(0,0,0,0.10)';
+        ctx.fillRect(bx, by + bh - 2, bw, 2);
+        // 磨损斑驳
+        for (let k = 0; k < 7; k++) {
+          ctx.fillStyle = r() < 0.5 ? `rgba(255,255,255,${0.02 + r() * 0.04})` : `rgba(0,0,0,${0.02 + r() * 0.04})`;
+          ctx.beginPath();
+          ctx.ellipse(bx + r() * bw, by + r() * bh, 1 + r() * 7, 1 + r() * 4, r() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
+    }
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${r() * 0.025})`;
+      ctx.fillRect(r() * w, r() * h, 1, 1);
     }
   });
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** 草地不再是纯色平面：色斑 + 短草笔触，靠重复纹理铺满远景而不堆几何体。 */
+function grassTexture(base = '#c5dcae') {
+  const r = rng(hash(base));
+  const c = new THREE.Color(base);
+  const tex = canvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = css(c);
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) {
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = css(c.clone().multiplyScalar(0.86 + r() * 0.26));
+      ctx.beginPath();
+      ctx.ellipse(r() * w, r() * h, 6 + r() * 22, 4 + r() * 12, r() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 700; i++) {
+      const x = r() * w;
+      const y = r() * h;
+      ctx.strokeStyle = r() < 0.5 ? 'rgba(255,255,255,0.11)' : 'rgba(30,60,30,0.11)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (r() - 0.5) * 2, y - 1 - r() * 3);
+      ctx.stroke();
+    }
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(40, 40);
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -202,6 +261,11 @@ export class World {
     this.nightFactor = 0;
     this.sunOffset = new THREE.Vector3(14, 38, 10);
     this.magicMix = 0; // 0 = 普通昼夜, 1 = 魔界的紫黑夜色
+    this.skillCd = {}; // 技能冷却剩余秒数
+    this.skillFx = []; // 技能特效（扩散环）
+    this.floaters = []; // 伤害飘字
+    this.dummies = []; // 试炼场稻草人
+    this.atkT = 0; // 攻击动作残留时间，用于覆盖角色手臂姿势
 
     this.player = { x: 0, y: 0, z: 8, vx: 0, vy: 0, vz: 0, yaw: Math.PI, grounded: true, coyote: 0, buffer: 0 };
     this.yaw = Math.PI;
@@ -220,6 +284,7 @@ export class World {
     this.buildLake();
     this.buildFairy();
     this.buildMagic();
+    this.buildTrial();
     this.buildRooms();
     this.buildActors();
     this.applyDayNight(); // 按存档时间初始化天色，别等第一帧才跳变
@@ -314,7 +379,7 @@ export class World {
   /* ================= ground & zones ================= */
 
   buildGround() {
-    const grass = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), paint(0xc5dcae));
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), toonMat(0xffffff, { map: grassTexture() }));
     grass.receiveShadow = true;
     this.scene.add(grass);
 
@@ -335,6 +400,62 @@ export class World {
     patch(0xa8d8b0, -48, 0, 62, 56); // 仙境
     patch(0x4a3a34, 48, 0, 62, 56); // 魔界
     patch(0xe8d8a8, 0, -58, 60, 12); // 湖滩
+    this.buildGroundDetail();
+  }
+
+  /** 地面铺装细节与远景轮廓：纯装饰，不注册任何碰撞体。 */
+  buildGroundDetail() {
+    // 广场同心环 + 放射状接缝
+    const mark = new THREE.MeshBasicMaterial({ color: 0xf1e6cd, transparent: true, opacity: 0.42, depthWrite: false });
+    for (const r of [5.2, 10.6, 13.2]) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.16, 64).rotateX(-Math.PI / 2), mark);
+      ring.position.y = 0.075;
+      this.scene.add(ring);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 3.2).rotateX(-Math.PI / 2), mark);
+      line.position.set(Math.cos(a) * 11.9, 0.075, Math.sin(a) * 11.9);
+      line.rotation.y = -a;
+      this.scene.add(line);
+    }
+    // 步行街引导虚线与双侧路缘
+    const road = new THREE.MeshBasicMaterial({ color: 0xe9e2cd, transparent: true, opacity: 0.38, depthWrite: false });
+    for (let i = 0; i < 9; i++) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 2.4).rotateX(-Math.PI / 2), road);
+      dash.position.set(0, 0.035, 30 + i * 5.2);
+      this.scene.add(dash);
+    }
+    for (const sx of [-12.9, 12.9]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 52), paint(0x8b95a4));
+      curb.position.set(sx, 0.07, 49);
+      curb.receiveShadow = true;
+      this.scene.add(curb);
+    }
+    // 远景林线：边界之外的低多边形轮廓，只用来填地平线，不参与碰撞
+    const rnd = rng(909);
+    const N = 96;
+    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 1.0, 5, 5), paint(0x6f7d68), N);
+    const canopies = new THREE.InstancedMesh(new THREE.ConeGeometry(3.4, 8, 6), paint(0x7fa87c), N);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU;
+      const rr = 125 + rnd() * 40;
+      const x = Math.cos(a) * rr;
+      const z = Math.sin(a) * rr;
+      const s = 0.8 + rnd() * 1.3;
+      dummy.rotation.set(0, rnd() * TAU, 0);
+      dummy.scale.set(s, s, s);
+      dummy.position.set(x, 2.5 * s, z);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, 9 * s, z);
+      dummy.updateMatrix();
+      canopies.setMatrixAt(i, dummy.matrix);
+    }
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    this.scene.add(trunks, canopies);
   }
 
   buildPlaza() {
@@ -467,7 +588,8 @@ export class World {
       }
       const bb = { minX: x - sx / 2, maxX: x + sx / 2, minZ: zz - sz / 2, maxZ: zz + sz / 2 };
       this.walls.push(bb);
-      this.viewBoxes.push({ ...bb, h: Math.min(low + 0.2, 2.4), shopId: name });
+      // viewBox 加高到至少 3.8，配合相机碰撞的 CAM_PAD，避免俯视角越过矮墙看到店外
+      this.viewBoxes.push({ ...bb, h: Math.max(low + 1.0, 3.8), shopId: name });
     };
 
     // 背墙：整面实心，作为货架背景
@@ -658,13 +780,15 @@ export class World {
       this.birds.push({ mesh: b, kind, t: Math.random() * 10, home: b.position.clone() });
     }
 
-    // 废墟（尽头）
+    // 废墟（尽头）——中央留出通往试炼场的开口，别把路堵死
     const rnd = rng(7);
     for (let i = 0; i < 26; i++) {
+      const rx = (rnd() - 0.5) * 24;
+      if (Math.abs(rx) < 3.6) continue; // 让出试炼场入口
       const w = 1 + rnd() * 3;
       const h2 = 0.5 + rnd() * 2.2;
       const rubble = new THREE.Mesh(new THREE.BoxGeometry(w, h2, 1 + rnd() * 2), paint(rnd() < 0.5 ? 0x8a8a86 : 0x6e6a66));
-      rubble.position.set((rnd() - 0.5) * 24, h2 / 2, 64 + rnd() * 8);
+      rubble.position.set(rx, h2 / 2, 64 + rnd() * 8);
       rubble.rotation.y = (rnd() - 0.5) * 1.2;
       rubble.rotation.z = (rnd() - 0.5) * 0.3;
       this.scene.add(rubble);
@@ -701,7 +825,7 @@ export class World {
     label.position.set(x, 5.8, z);
     this.scene.add(label);
 
-    this.viewBoxes.push({ minX: Math.min(x - 2.8, x + 2.8), maxX: Math.max(x - 2.8, x + 2.8), minZ: z - 2.8, maxZ: z + 2.8, h: 3.2 });
+    this.viewBoxes.push({ minX: Math.min(x - 2.8, x + 2.8), maxX: Math.max(x - 2.8, x + 2.8), minZ: z - 2.8, maxZ: z + 2.8, h: 4.2 });
     this.circles.push({ x, z, r: 2.9, h: 3 });
     const isOwn = () => this.equippedId === h.id;
     this.interactables.push({
@@ -723,7 +847,9 @@ export class World {
       const w = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.4, Math.abs(x1 - x0)), h2, Math.max(0.4, Math.abs(z1 - z0))), wallMat);
       w.position.set((x0 + x1) / 2, h2 / 2, (z0 + z1) / 2);
       this.scene.add(w);
-      this.walls.push({ minX: Math.min(x0, x1) - 0.3, maxX: Math.max(x0, x1) + 0.3, minZ: Math.min(z0, z1) - 0.3, maxZ: Math.max(z0, z1) + 0.3 });
+      const bb = { minX: Math.min(x0, x1) - 0.3, maxX: Math.max(x0, x1) + 0.3, minZ: Math.min(z0, z1) - 0.3, maxZ: Math.max(z0, z1) + 0.3 };
+      this.walls.push(bb);
+      this.viewBoxes.push({ ...bb, h: h2 + 1.2 }); // 小区围墙也挡镜头
     };
     addWall(-26, -18, -3, -18);
     addWall(3, -18, 26, -18);
@@ -1104,6 +1230,7 @@ export class World {
     shadows(cliff);
     this.scene.add(cliff);
     this.walls.push({ minX: -75, maxX: -71.5, minZ: -23, maxZ: 23 });
+    this.viewBoxes.push({ minX: -75, maxX: -71.5, minZ: -23, maxZ: 23, h: 9 }); // 仙境岩壁挡镜头
     const waterTex = canvasTexture(256, 256, (ctx, w, h) => {
       ctx.fillStyle = '#75c9d3';
       ctx.fillRect(0, 0, w, h);
@@ -1251,6 +1378,10 @@ export class World {
     this.walls.push({ minX: 21.6, maxX: 76, minZ: 24.6, maxZ: 30.4 });
     this.walls.push({ minX: 21.6, maxX: 76, minZ: -30.4, maxZ: -24.6 });
     this.walls.push({ minX: 75.6, maxX: 81.4, minZ: -30, maxZ: 30 });
+    // 魔界边界墙也挡第三视角镜头
+    this.viewBoxes.push({ minX: 21.6, maxX: 76, minZ: 24.6, maxZ: 30.4, h: 6 });
+    this.viewBoxes.push({ minX: 21.6, maxX: 76, minZ: -30.4, maxZ: -24.6, h: 6 });
+    this.viewBoxes.push({ minX: 75.6, maxX: 81.4, minZ: -30, maxZ: 30, h: 6 });
 
     // 能量水晶
     const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(2.6), new THREE.MeshStandardMaterial({ color: 0x8fe0ff, emissive: 0x3ab0ff, emissiveIntensity: 1.1, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.92 }));
@@ -1340,6 +1471,275 @@ export class World {
     for (let lv = 1; lv <= 8; lv++) addMob('gesp', lv, 24 + rnd() * 46, -20 + rnd() * 40);
     addMob('csp', 1, 32, 8);
     addMob('csp', 2, 54, -19);
+  }
+
+  /* ================= 试炼场（步行街后方） ================= */
+
+  /**
+   * 在步行街废墟后面新开一块试炼场：入口在 z=66 中央，场地纵深到 z=100。
+   * 里面摆了一排排稻草人，按 F 挥砍、Q 震地可以打它们试用技能。
+   */
+  buildTrial() {
+    // 场地地板
+    const dirt = pavingTexture('#9a8a6e', '#847458');
+    dirt.repeat.set(7, 9);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 40).rotateX(-Math.PI / 2), toonMat(0xffffff, { map: dirt }));
+    floor.position.set(0, 0.02, 83);
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    // 招牌拱门
+    const archMat = paint(0x4a3f30);
+    for (const px of [-3.4, 3.4]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.2, 0.5), archMat);
+      pillar.position.set(px, 2.1, 66);
+      this.scene.add(pillar);
+      this.circles.push({ x: px, z: 66, r: 0.4, h: 4 });
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(7.3, 0.5, 0.5), archMat);
+    beam.position.set(0, 4.1, 66);
+    this.scene.add(beam);
+    shadows(beam);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.4, 1.2),
+      new THREE.MeshBasicMaterial({ map: signTexture('试炼场 · 稻草人陪练', '#ffd24a'), toneMapped: false }),
+    );
+    sign.position.set(0, 4.1, 65.66);
+    this.scene.add(sign);
+
+    // 边界墙（做厚一点，既挡人又挡第三视角镜头）
+    const wallMat = paint(0x6a5a48);
+    const addTrialWall = (x, z, sx, sz, h = 4) => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(sx, h, sz), wallMat);
+      w.position.set(x, h / 2, z);
+      this.scene.add(w);
+      shadows(w);
+      const bb = { minX: x - sx / 2, maxX: x + sx / 2, minZ: z - sz / 2, maxZ: z + sz / 2 };
+      this.walls.push(bb);
+      this.viewBoxes.push({ ...bb, h: h + 1.2 });
+    };
+    addTrialWall(-15.4, 83, 0.6, 36); // 左墙
+    addTrialWall(15.4, 83, 0.6, 36); // 右墙
+    addTrialWall(0, 101, 32, 0.6); // 后墙
+    addTrialWall(-9, 66, 12, 0.6); // 入口左半墙（x -15..-3）
+    addTrialWall(9, 66, 12, 0.6); // 入口右半墙（x 3..15）
+
+    // 稻草人：三排 × 三列
+    const spots = [
+      [-8, 74], [0, 74], [8, 74],
+      [-8, 83], [0, 83], [8, 83],
+      [-8, 92], [0, 92], [8, 92],
+    ];
+    for (const [x, z] of spots) this.makeScarecrow(x, z);
+
+    // 角落几个木桩当障碍
+    for (const [x, z] of [[-12, 72], [12, 72], [-12, 96], [12, 96]]) {
+      const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.8, 10), M.wood);
+      stump.position.set(x, 0.4, z);
+      this.scene.add(stump);
+      this.circles.push({ x, z, r: 0.55, h: 0.8 });
+    }
+  }
+
+  makeScarecrow(x, z) {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 2.4, 8), paint(0x8a6a4a));
+    post.position.y = 1.2;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xd8c18a, roughness: 0.85 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 1.4, 12), bodyMat);
+    body.position.y = 1.55;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshStandardMaterial({ color: 0xe6d3a0, roughness: 0.8 }));
+    head.position.y = 2.45;
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.55, 12), paint(0x5a4a2e));
+    hat.position.y = 2.82;
+    const arms = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 0.1), paint(0x8a6a4a));
+    arms.position.y = 1.85;
+    // 两只扣子眼睛
+    for (const s of [-0.12, 0.12]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0x222222, toneMapped: false }));
+      eye.position.set(s, 2.5, 0.3);
+      g.add(eye);
+    }
+    g.add(post, body, head, hat, arms);
+    shadows(g);
+    g.position.set(x, 0, z);
+    this.scene.add(g);
+    this.circles.push({ x, z, r: 0.5, h: 2.6 });
+    this.dummies.push({ mesh: g, bodyMat, x, z, hp: 100, max: 100, dead: false, respawn: 0, flash: 0, phase: x * 0.7 + z });
+  }
+
+  /** 试用技能：F 挥砍（前方扇形），Q 震地（自身周围圆形）。 */
+  trySkill(skill) {
+    const cd = this.skillCd[skill.id] || 0;
+    if (cd > 0) {
+      this.ui.toast(`${skill.name} 冷却中（${cd.toFixed(1)} 秒）`);
+      return;
+    }
+    this.skillCd[skill.id] = skill.cd;
+    this.atkT = 0.32;
+    const p = this.player;
+    this.spawnSkillFx(skill, p.x, p.y, p.z, p.yaw);
+
+    // 命中判定：以玩家朝向为基准。移动方向用的是 (-sin,yaw,-cos) 这套，和这里一致。
+    const fx = -Math.sin(p.yaw);
+    const fz = -Math.cos(p.yaw);
+    let hitAny = false;
+    for (const d of this.dummies) {
+      if (d.dead) continue;
+      const dx = d.x - p.x;
+      const dz = d.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > skill.range) continue;
+      if (skill.aoe) {
+        this.hitDummy(d, skill.dmg);
+        hitAny = true;
+      } else {
+        const dot = (fx * dx + fz * dz) / (dist || 1);
+        if (dot > Math.cos(skill.angle)) {
+          this.hitDummy(d, skill.dmg);
+          hitAny = true;
+        }
+      }
+    }
+    if (!hitAny && this.zone === '试炼场') this.ui.toast('没砍到，靠近稻草人再试试');
+  }
+
+  hitDummy(d, dmg) {
+    d.hp -= dmg;
+    d.flash = 0.3;
+    this.floatText(`-${dmg}`, d.x, 1.6, d.z, '#ffdc8a');
+    if (d.hp <= 0 && !d.dead) {
+      d.dead = true;
+      d.respawn = 8;
+      this.ui.toast('击倒一个稻草人！它会原地复活');
+    }
+  }
+
+  spawnSkillFx(skill, x, y, z, yaw) {
+    const isQuake = skill.aoe;
+    const mat = new THREE.MeshBasicMaterial({
+      color: isQuake ? 0x8fd6ff : 0xffd24a,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const geo = isQuake
+      ? new THREE.RingGeometry(0.25, 0.5, 40)
+      : new THREE.RingGeometry(0.25, 0.5, 24, 1, -skill.angle, skill.angle * 2);
+    const fx = new THREE.Mesh(geo, mat);
+    fx.rotation.x = -Math.PI / 2;
+    if (!isQuake) fx.rotation.z = -yaw; // 扇形朝向玩家面朝的方向
+    fx.position.set(x, y + 0.15, z);
+    this.scene.add(fx);
+    this.skillFx.push({ mesh: fx, t: 0, dur: isQuake ? 0.45 : 0.3, range: skill.range });
+  }
+
+  floatText(text, x, y, z, color = '#ffffff') {
+    const tex = canvasTexture(128, 72, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = '900 44px "Arial Black", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+      ctx.strokeText(text, w / 2, h / 2);
+      ctx.fillStyle = color;
+      ctx.fillText(text, w / 2, h / 2);
+    });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sp.position.set(x, y, z);
+    sp.scale.set(1.3, 0.73, 1);
+    this.scene.add(sp);
+    this.floaters.push({ sp, t: 0, dur: 0.8, y0: y });
+  }
+
+  updateTrial(dt) {
+    // 稻草人：呼吸摇晃、受击发光、击倒后倒地并定时复活
+    for (const d of this.dummies) {
+      if (d.dead) {
+        d.respawn -= dt;
+        d.mesh.rotation.z = -1.35;
+        if (d.respawn <= 0) {
+          d.dead = false;
+          d.hp = d.max;
+          d.mesh.rotation.z = 0;
+          d.flash = 0.35;
+        }
+        continue;
+      }
+      d.flash = Math.max(0, d.flash - dt);
+      d.bodyMat.emissive.setHex(d.flash > 0 ? 0xff5a5a : 0x000000);
+      d.bodyMat.emissiveIntensity = d.flash > 0 ? 0.9 : 0;
+      d.mesh.rotation.z = Math.sin(this.time * 1.6 + d.phase) * 0.05;
+    }
+    // 技能特效：扩散并淡出
+    for (let i = this.skillFx.length - 1; i >= 0; i--) {
+      const f = this.skillFx[i];
+      f.t += dt;
+      const k = f.t / f.dur;
+      const s = 0.4 + k * f.range;
+      f.mesh.scale.set(s, s, 1);
+      f.mesh.material.opacity = 0.85 * (1 - k);
+      if (k >= 1) {
+        this.scene.remove(f.mesh);
+        f.mesh.geometry.dispose();
+        f.mesh.material.dispose();
+        this.skillFx.splice(i, 1);
+      }
+    }
+    // 伤害飘字：上浮并淡出
+    for (let i = this.floaters.length - 1; i >= 0; i--) {
+      const fl = this.floaters[i];
+      fl.t += dt;
+      const k = fl.t / fl.dur;
+      fl.sp.position.y = fl.y0 + k * 1.6;
+      fl.sp.material.opacity = 1 - k;
+      if (k >= 1) {
+        this.scene.remove(fl.sp);
+        fl.sp.material.map?.dispose();
+        fl.sp.material.dispose();
+        this.floaters.splice(i, 1);
+      }
+    }
+    // 技能冷却
+    for (const id of Object.keys(this.skillCd)) {
+      this.skillCd[id] = Math.max(0, this.skillCd[id] - dt);
+    }
+    // 攻击动作残留
+    this.atkT = Math.max(0, this.atkT - dt);
+  }
+
+  /**
+   * 全图传送的落点执行者。界面只负责选点，坐标与朝向统一取自 travel-data.js，
+   * 避免地图节点与真实落点各说各话。室内落点走 enterRoom，其余回到开放世界。
+   */
+  teleportTo(id) {
+    const spot = getTravelSpot(id);
+    if (!spot) return false;
+    if (spot.area === 'study') {
+      this.enterRoom('study');
+      this.ui.banner(`已传送：${spot.label}`);
+      return true;
+    }
+    const p = this.player;
+    this.area = 'world';
+    this.groundY = 0;
+    this.swimming = false;
+    p.x = spot.x;
+    p.z = spot.z;
+    p.y = 0;
+    p.vx = 0;
+    p.vz = 0;
+    p.vy = 0;
+    p.yaw = spot.yaw;
+    this.yaw = spot.yaw;
+    this.pitch = 0.62;
+    this.distTarget = 5.6;
+    this.camT.set(spot.x, 1.25, spot.z);
+    this.ui.banner(`已传送：${spot.label}`);
+    return true;
   }
 
   /* ================= 家（室内） & 自习室 ================= */
@@ -1493,6 +1893,7 @@ export class World {
     if (shop) return `${shop.name} · 店内`;
     if (z < -56 && Math.abs(x) < 32) return '湖畔';
     if (z < -16 && Math.abs(x) < 28) return '居民小区';
+    if (z > 66 && Math.abs(x) < 16) return '试炼场';
     if (z > 12 && Math.abs(x) < 20) return z > 64 ? '废墟' : '步行街 · 人间';
     if (x < -20 && Math.abs(z) < 28) return '仙境';
     if (x > 20 && Math.abs(z) < 28) return '魔界 · CCF领地';
@@ -1517,23 +1918,23 @@ export class World {
         p.z = c.z + (dz / d) * rr;
       }
     }
-    // 实体墙（AABB 推出）
+    // 实体墙（AABB 推出）——墙体碰撞厚度从 0.3 加到 0.4，降低贴墙时第三视角穿模的概率
     if (this.area === 'world') {
       for (const w of this.walls) {
-        if (p.x > w.minX - 0.3 && p.x < w.maxX + 0.3 && p.z > w.minZ - 0.3 && p.z < w.maxZ + 0.3) {
+        if (p.x > w.minX - 0.4 && p.x < w.maxX + 0.4 && p.z > w.minZ - 0.4 && p.z < w.maxZ + 0.4) {
           const dl = Math.abs(p.x - w.minX);
           const dr = Math.abs(w.maxX - p.x);
           const dn = Math.abs(p.z - w.minZ);
           const df = Math.abs(w.maxZ - p.z);
           const m = Math.min(dl, dr, dn, df);
-          if (m === dl) p.x = w.minX - 0.3;
-          else if (m === dr) p.x = w.maxX + 0.3;
-          else if (m === dn) p.z = w.minZ - 0.3;
-          else p.z = w.maxZ + 0.3;
+          if (m === dl) p.x = w.minX - 0.4;
+          else if (m === dr) p.x = w.maxX + 0.4;
+          else if (m === dn) p.z = w.minZ - 0.4;
+          else p.z = w.maxZ + 0.4;
         }
       }
-      // 街区尽头废墟 / 湖的边界
-      if (Math.abs(p.x) < 14 && p.z > 66) p.z = 66;
+      // 步行街尽头不再是硬墙：中央开口通往试炼场，只挡试炼场后墙
+      if (Math.abs(p.x) < 14 && p.z > 100) p.z = 100;
       if (this.swimming) {
         const ex = (p.x / 24) ** 2 + ((p.z + 70) / 12) ** 2;
         if (ex > 1) {
@@ -1805,6 +2206,12 @@ export class World {
     me.object.rotation.y = p.yaw;
     _v.set(p.vx, p.vy, p.vz);
     me.update(dt, { speed: this.swimming ? speed * 0.6 : speed, grounded: this.swimming ? true : p.grounded, velocity: _v });
+    // 攻击动作残留：覆盖右手臂，做一个挥砍姿势（仅视觉，不影响其它逻辑）
+    if (this.atkT > 0) {
+      const r = me.rig;
+      r.shoulderR.rotation.set(-2.2, 0, -0.2);
+      r.elbowR.rotation.set(-0.5, 0, 0);
+    }
 
     // 小怪 / 小动物 / 鸟
     this.updateMobs(dt, active);
@@ -1893,6 +2300,12 @@ export class World {
       this.crystal.position.y = 3.4 + Math.sin(this.time * 1.3) * 0.15;
     }
 
+    // 试炼场：稻草人 / 技能特效 / 伤害飘字 / 冷却 / 攻击动作计时
+    this.updateTrial(dt);
+    // 技能按键（即便暂停也消耗掉按下的事件，免得恢复后突然触发）
+    if (input.consumePress('KeyF')) { if (active) this.trySkill(SKILLS.slash); }
+    if (input.consumePress('KeyQ')) { if (active) this.trySkill(SKILLS.quake); }
+
     // 自习室挂机
     if (this.area === 'study' && active) {
       this.studyT += dt;
@@ -1928,12 +2341,22 @@ export class World {
       const inside = this.shopInteriors.find((s) => p.x > s.minX && p.x < s.maxX && p.z > s.minZ && p.z < s.maxZ);
       for (const b of this.viewBoxes) {
         if (inside && b.shopId === inside.name) continue;
-        const hit = rayBox(this.camT, _v, b);
+        // 把墙体盒向外扩 CAM_PAD，让镜头在贴墙时更早被拉回，减少穿墙看外面
+        const hit = rayBox(this.camT, _v, { minX: b.minX - CAM_PAD, maxX: b.maxX + CAM_PAD, minZ: b.minZ - CAM_PAD, maxZ: b.maxZ + CAM_PAD, h: b.h });
         if (hit !== null && hit < d) d = Math.max(0.9, hit - 0.35);
       }
     }
     const cam = this.camera;
     cam.position.set(this.camT.x + _v.x * d, Math.max(this.groundY + 0.45, this.camT.y + _v.y * d), this.camT.z + _v.z * d);
+    // 室内：把镜头钳在房间范围内，防止从墙缝看到 y=60 层外面的天
+    if (this.area !== 'world') {
+      const room = this.rooms[this.area];
+      if (room) {
+        cam.position.x = clamp(cam.position.x, room.x - 5.0, room.x + 5.0);
+        cam.position.z = clamp(cam.position.z, room.z - 4.0, room.z + 4.0);
+        cam.position.y = clamp(cam.position.y, this.groundY + 0.5, this.groundY + 3.2);
+      }
+    }
     cam.lookAt(this.camT.x, this.camT.y + 0.05, this.camT.z);
     this.sky.position.set(cam.position.x, 0, cam.position.z);
     this.followSun(p.x, p.z);

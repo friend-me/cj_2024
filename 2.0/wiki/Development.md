@@ -16,11 +16,15 @@
 ├── config.js               服务端地址配置
 ├── css/style.css           基础界面样式
 ├── css/redesign.css        界面重绘与响应式覆盖层
+├── css/features.css        传送地图与收藏集界面样式
 ├── src/
-│   ├── main.js             应用状态、流程切换与主循环
+│   ├── main.js             应用状态、流程切换、渲染管线与主循环
 │   ├── input.js            键盘、鼠标拖动与触屏输入
 │   ├── world.js            开放世界、区域、碰撞、交互、相机与昼夜
 │   ├── time.js             24 小时世界时钟
+│   ├── travel-data.js      传送点坐标、朝向与地图节点数据
+│   ├── fasttravel.js       全图传送界面逻辑
+│   ├── collection.js       收藏集占位界面逻辑
 │   ├── shop.js             店内实体商品目录
 │   ├── systems.js          RP、宠物、概率与存档
 │   ├── auth.js             本地账号与 GitHub 会话
@@ -58,6 +62,17 @@ PORT=8080 HOST=0.0.0.0 node server/server.mjs
 4. `systems.js` 负责经济数值与存档节流。
 5. 界面通过固定 DOM ID 更新，不依赖前端框架。
 6. 皮肤界面和世界共用同一个 WebGL 渲染器，按 `app.screen` 切换渲染目标。
+
+## 渲染管线
+
+大厅与皮肤展示台各有一条后处理链，互不干扰：
+
+- **大厅**：`EffectComposer` → `RenderPass` → `UnrealBloomPass`（克制的泛光）→ `OutputPass` → 自定义的 `AtmosphereShader`（轻微饱和、对比、暖调与暗角）。离屏目标使用 `HalfFloatType`，桌面端开启 4× MSAA 补回后处理丢失的抗锯齿，触屏端关闭以省显存。
+- **皮肤展示台**：`EffectComposer` → `RenderPass` → `UnrealBloomPass` → `OutputPass`，由 `showcase.js` 管理。
+
+`main.js` 创建大厅链路时整体包在 `try/catch` 里；若设备不支持相关扩展，会退回 `renderer.render(world.scene, world.camera)` 直出，不会白屏。`resize()` 同步更新两条 composer 的像素比与尺寸。
+
+地面观感由 `world.js` 里的程序化纹理负责：`pavingTexture()` 生成带磨损、缝隙明暗和颗粒的铺装，`grassTexture()` 生成带色斑与短草笔触的草地；`buildGroundDetail()` 再补广场同心环、街道引导线、路缘和实例化远景林线。这些装饰都不注册碰撞体，也不参与昼夜材质插值，只随光照自然变化。
 
 ## 调试入口
 
