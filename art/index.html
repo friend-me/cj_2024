@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#080d18" />
+  <meta name="color-scheme" content="dark" />
+  <title>皮肤全览 · 冲奖王朝：2024</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080d18'/%3E%3Cpath d='M8 23V9h9a5 5 0 010 10h-5' stroke='%23eac879' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/skin.css" />
+  <link rel="stylesheet" href="css/gallery.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+  <script>
+    window.__errs = [];
+    addEventListener('error', (e) => window.__errs.push((e.message || 'error') + ' @ ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '?')));
+    addEventListener('unhandledrejection', (e) => window.__errs.push('rejection: ' + ((e.reason && e.reason.message) || e.reason)));
+  </script>
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true">
+    <defs>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8 4l4 2 4-2 5 4-3 4-2-1v9H8v-9l-2 1-3-4 5-4z"/></symbol>
+    </defs>
+  </svg>
+
+  <canvas id="gl" aria-label="皮肤全览三维展示台"></canvas>
+
+  <div id="skinScreen" class="layer">
+    <div class="skin-vignette"></div>
+
+    <header class="ov-top">
+      <div class="ov-brand">
+        <span class="ov-seal">CJ</span>
+        <span class="ov-brand-copy"><b>冲奖王朝：2024</b><small>SKIN ARCHIVE / 皮肤全览</small></span>
+      </div>
+      <nav class="ov-tabs" role="tablist" aria-label="皮肤世代">
+        <button id="tabBtnCharacters" class="ov-tab active" type="button" role="tab" aria-selected="true" data-tab="characters">角色图鉴 <i>07 / 09</i></button>
+        <button id="tabBtnClassic" class="ov-tab" type="button" role="tab" aria-selected="false" data-tab="classic">经典配色 <i>11</i></button>
+      </nav>
+      <div class="ov-top-right">
+        <div class="skin-count"><small>COLLECTION</small><span>已解锁 <b id="unlockedCount">7</b> / <span id="totalCount">9</span></span></div>
+        <button id="btnBack" class="ov-link" type="button"><svg class="icon"><use href="#i-shirt"></use></svg><span>原版选皮肤界面</span><svg class="icon"><use href="#i-arrow"></use></svg></button>
+      </div>
+    </header>
+
+    <!-- 2.0 角色图鉴：复用原版列表、实时 3D 头像窗与展示台 -->
+    <section id="tabCharacters" class="ov-panel">
+      <aside class="skin-list" id="skinList" aria-label="皮肤列表"></aside>
+      <section class="skin-info" id="skinInfo">
+        <div class="skin-selected">SELECTED CHARACTER</div>
+        <div class="skin-code" id="skinCode">QZL</div>
+        <h1 class="skin-name" id="skinName">RP狂魔</h1>
+        <div class="skin-sub"><span id="skinEn">RP MANIAC</span><span class="sep"></span><span id="skinType">普通皮肤</span></div>
+        <p class="skin-tagline" id="skinTagline"></p>
+      </section>
+      <aside class="ov-detail" id="skinDetail" aria-label="皮肤详情">
+        <div class="ov-detail-head"><span>CHARACTER NOTES</span><b>造型与舞台</b></div>
+        <ul id="detailFeatures" class="ov-features"></ul>
+        <div class="ov-detail-stage" id="detailStage"></div>
+        <div class="ov-swatches" id="detailSwatches"></div>
+        <p class="ov-detail-foot">皮肤仅改变外观与展示台效果，不影响移动速度、RP 产出或其他数值。</p>
+      </aside>
+      <button id="btnEquip" class="btn-equip" type="button"><svg class="icon"><use href="#i-check"></use></svg><span id="equipLabel">穿戴</span></button>
+      <div class="skin-hint"><span>拖动旋转</span><i></i><span>滚轮缩放</span><i></i><span><kbd>#skin=代码</kbd> 直达</span></div>
+    </section>
+
+    <!-- 1.0 经典配色 -->
+    <section id="tabClassic" class="ov-panel hidden">
+      <div class="classic-wrap">
+        <header class="classic-head">
+          <div><span>LEGACY PALETTE / 1.0</span><h2>经典配色皮肤</h2></div>
+          <p>来自 1.0 联机版本的 11 款纯色材质皮肤，金属度、粗糙度与自发光参数均按原表收录。虹彩 · 追光是唯一带流变效果的款式。</p>
+        </header>
+        <div class="classic-grid" id="classicGrid"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="src/gallery.js"></script>
+</body>
+</html>

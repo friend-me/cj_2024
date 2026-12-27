@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#080d18" />
+  <meta name="color-scheme" content="dark" />
+  <title>角色图鉴 · 冲奖王朝：2024</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="css/skin.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+  <script>
+    window.__errs = [];
+    addEventListener('error', (e) => window.__errs.push((e.message || 'error') + ' @ ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '?')));
+    addEventListener('unhandledrejection', (e) => window.__errs.push('rejection: ' + ((e.reason && e.reason.message) || e.reason)));
+  </script>
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true">
+    <defs>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></symbol>
+    </defs>
+  </svg>
+
+  <canvas id="gl" aria-label="角色图鉴三维展示台"></canvas>
+
+  <!-- 皮肤界面：自 2.0 原样移植，保留原有视觉与角色展示 -->
+  <div id="skinScreen" class="layer">
+    <div class="skin-vignette"></div>
+    <header class="skin-top">
+      <button id="btnBack" class="btn-back" type="button"><svg class="icon"><use href="#i-arrow-left"></use></svg><span>皮肤全览</span></button>
+      <div class="skin-title"><i></i><span><b>角色图鉴</b><small>CHARACTER ARCHIVE</small></span><i></i></div>
+      <div class="skin-count"><small>COLLECTION</small><span>已解锁 <b id="unlockedCount">7</b> / <span id="totalCount">9</span></span></div>
+    </header>
+    <aside class="skin-list" id="skinList" aria-label="皮肤列表"></aside>
+    <section class="skin-info" id="skinInfo">
+      <div class="skin-selected">SELECTED CHARACTER</div>
+      <div class="skin-code" id="skinCode">QZL</div>
+      <h1 class="skin-name" id="skinName">RP狂魔</h1>
+      <div class="skin-sub"><span id="skinEn">RP MANIAC</span><span class="sep"></span><span id="skinType">普通皮肤</span></div>
+      <p class="skin-tagline" id="skinTagline"></p>
+    </section>
+    <button id="btnEquip" class="btn-equip" type="button"><svg class="icon"><use href="#i-check"></use></svg><span id="equipLabel">穿戴</span></button>
+    <div class="skin-hint"><span>拖动旋转</span><i></i><span>滚轮缩放</span><i></i><span><kbd>ESC</kbd> 返回全览</span></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="src/skin-select.js"></script>
+</body>
+</html>

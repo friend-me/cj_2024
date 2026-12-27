@@ -1,0 +1,232 @@
+/* CJ2024 皮肤全览：在原版选皮肤界面之上扩展的双世代档案布局 */
+
+/* ---------- 顶栏 ---------- */
+.ov-top {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  height: 88px;
+  padding: 0 28px;
+  background: linear-gradient(180deg, rgba(5, 9, 17, 0.94), rgba(5, 9, 17, 0.48) 72%, rgba(5, 9, 17, 0));
+}
+.ov-brand { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+.ov-seal {
+  display: grid; place-items: center;
+  width: 38px; height: 38px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px 3px 11px 3px;
+  color: var(--gold-1);
+  background: linear-gradient(145deg, rgba(234, 200, 121, 0.16), rgba(234, 200, 121, 0.03));
+  font: 700 15px/1 var(--title-font);
+  letter-spacing: 1px;
+}
+.ov-brand-copy { display: flex; flex-direction: column; gap: 4px; }
+.ov-brand-copy b { color: var(--gold-1); font: 700 16px/1 var(--title-font); letter-spacing: 3px; }
+.ov-brand-copy small { color: var(--gold-3); font-size: 7px; letter-spacing: 2.2px; }
+
+.ov-tabs {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(11, 17, 28, 0.78);
+  backdrop-filter: blur(10px);
+}
+.ov-tab {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 16px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 12px; font-weight: 600; letter-spacing: 1.5px;
+  transition: color 0.18s, background 0.18s;
+}
+.ov-tab:hover { color: var(--text); }
+.ov-tab.active { color: var(--gold-1); background: linear-gradient(140deg, rgba(234, 200, 121, 0.2), rgba(234, 200, 121, 0.06)); box-shadow: inset 0 0 0 1px rgba(234, 200, 121, 0.3); }
+.ov-tab i { color: var(--gold-3); font-size: 9px; font-style: normal; letter-spacing: 0.5px; }
+
+.ov-top-right { display: flex; align-items: center; gap: 20px; }
+.ov-top-right .skin-count { min-width: 0; }
+.ov-link {
+  pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 38px; padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  color: var(--gold-2);
+  background: rgba(234, 200, 121, 0.08);
+  font-size: 11px; letter-spacing: 1px;
+  transition: background 0.18s, color 0.18s, transform 0.18s;
+}
+.ov-link:hover { color: var(--gold-1); background: rgba(234, 200, 121, 0.16); transform: translateY(-1px); }
+.ov-link .icon { width: 15px; height: 15px; }
+
+/* ---------- 2.0 角色图鉴面板 ---------- */
+.ov-panel { position: absolute; inset: 0; }
+#tabCharacters .skin-list { top: 104px; bottom: 92px; }
+#tabCharacters .skin-info { left: 372px; bottom: 58px; max-width: min(38vw, 500px); }
+#tabCharacters .skin-tagline { max-width: 420px; }
+#tabCharacters .btn-equip { bottom: 56px; right: 54px; }
+#tabCharacters .skin-hint { bottom: 18px; }
+
+.ov-detail {
+  pointer-events: auto;
+  position: absolute;
+  right: 28px; top: 104px;
+  width: 324px;
+  max-height: calc(100% - 216px);
+  padding: 18px 20px 16px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(18, 27, 42, 0.88), rgba(9, 14, 24, 0.92));
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(12px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-4) transparent;
+}
+.ov-detail-head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ov-detail-head span { color: var(--gold-3); font-size: 7px; letter-spacing: 2.4px; }
+.ov-detail-head b { color: var(--gold-1); font: 700 17px/1 var(--title-font); letter-spacing: 3px; }
+.ov-features { margin: 14px 0 0; padding: 0; list-style: none; }
+.ov-features li {
+  position: relative;
+  margin-bottom: 10px;
+  padding-left: 15px;
+  color: var(--text-soft);
+  font-size: 11.5px; line-height: 1.7; letter-spacing: 0.4px;
+}
+.ov-features li::before {
+  content: ""; position: absolute; left: 1px; top: 8px;
+  width: 5px; height: 5px;
+  border: 1px solid var(--gold-2);
+  transform: rotate(45deg);
+}
+.ov-detail-stage {
+  margin-top: 14px;
+  padding: 11px 12px;
+  border-left: 2px solid var(--gold-3);
+  border-radius: 0 8px 8px 0;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 11px; line-height: 1.7; letter-spacing: 0.4px;
+}
+.ov-detail-stage b { display: block; margin-bottom: 4px; color: var(--gold-3); font-size: 8px; letter-spacing: 2px; }
+.ov-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ov-swatch {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  font-size: 9px; letter-spacing: 0.6px;
+}
+.ov-swatch i { width: 12px; height: 12px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.24); }
+.ov-swatch b { color: var(--text-soft); font-family: Consolas, Menlo, monospace; font-weight: 500; }
+.ov-detail-foot { margin: 14px 0 0; padding-top: 11px; border-top: 1px solid var(--line); color: var(--faint); font-size: 10px; line-height: 1.6; }
+
+/* ---------- 1.0 经典配色面板 ---------- */
+#tabClassic {
+  pointer-events: auto;
+  overflow-y: auto;
+  background: radial-gradient(900px 520px at 50% 0%, rgba(26, 40, 66, 0.72), rgba(5, 9, 17, 0.94) 70%), rgba(5, 9, 17, 0.96);
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-4) transparent;
+}
+.classic-wrap { max-width: 1180px; margin: 0 auto; padding: 112px 28px 56px; }
+.classic-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.classic-head span { color: var(--gold-3); font-size: 8px; letter-spacing: 2.6px; }
+.classic-head h2 { margin: 8px 0 0; color: var(--gold-1); font: 700 34px/1.1 var(--title-font); letter-spacing: 5px; }
+.classic-head p { max-width: 520px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.8; letter-spacing: 0.5px; }
+.classic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 15px; }
+.classic-card {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: linear-gradient(155deg, rgba(22, 32, 48, 0.92), rgba(10, 16, 27, 0.96));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+  transition: transform 0.2s var(--ease-out), border-color 0.2s;
+}
+.classic-card:hover { transform: translateY(-3px); border-color: rgba(234, 200, 121, 0.38); }
+.classic-card::after {
+  content: ""; position: absolute; right: -40px; top: -40px;
+  width: 140px; height: 140px; border-radius: 50%;
+  background: radial-gradient(circle, var(--sw-emis), transparent 68%);
+  opacity: 0.18; pointer-events: none;
+}
+.classic-visual {
+  position: relative;
+  display: grid; place-items: center;
+  height: 92px;
+  margin-bottom: 12px;
+  border-radius: 11px;
+  background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, 0.06), rgba(4, 8, 16, 0.5));
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+.classic-figure {
+  position: relative;
+  width: 26px; height: 58px;
+  border-radius: 9px 9px 5px 5px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.42), transparent 45%), var(--sw-color);
+  box-shadow: 0 0 18px var(--sw-emis), 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.classic-figure::before {
+  content: ""; position: absolute; left: 50%; top: -17px;
+  width: 22px; height: 22px; margin-left: -11px;
+  border-radius: 50%;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.42), transparent 48%), var(--sw-color);
+  box-shadow: 0 0 14px var(--sw-emis);
+}
+.classic-card.rainbow .classic-figure { animation: rainbowHue 4s linear infinite; }
+@keyframes rainbowHue { to { filter: hue-rotate(360deg); } }
+.classic-id { position: absolute; right: 12px; top: 12px; color: var(--faint); font: 600 9px/1 Consolas, Menlo, monospace; letter-spacing: 1px; }
+.classic-name { margin: 0; color: var(--gold-1); font-size: 15px; font-weight: 700; letter-spacing: 1.5px; }
+.classic-note { margin: 6px 0 11px; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+.classic-hex { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; color: var(--text-soft); font: 500 10px/1 Consolas, Menlo, monospace; }
+.classic-hex i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.25); background: var(--sw-color); }
+.classic-params { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.classic-param { display: flex; flex-direction: column; gap: 4px; }
+.classic-param span { color: var(--faint); font-size: 8px; letter-spacing: 1px; }
+.classic-param b { color: var(--text-soft); font: 500 10px/1 Consolas, Menlo, monospace; }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1080px) {
+  .ov-detail { width: 280px; right: 18px; }
+  #tabCharacters .skin-info { left: 360px; max-width: 42vw; }
+}
+
+@media (max-width: 860px), (max-aspect-ratio: 5/4) {
+  .ov-top { height: 66px; padding: max(8px, env(safe-area-inset-top)) 14px 0; gap: 8px; }
+  .ov-brand-copy b { font-size: 12px; letter-spacing: 1.5px; }
+  .ov-brand-copy small { display: none; }
+  .ov-seal { width: 30px; height: 30px; font-size: 12px; }
+  .ov-tabs { gap: 2px; padding: 3px; }
+  .ov-tab { height: 30px; padding: 0 9px; font-size: 10px; letter-spacing: 0.5px; gap: 4px; }
+  .ov-tab i { display: none; }
+  .ov-top-right .skin-count { display: none; }
+  .ov-link { height: 30px; padding: 0 8px; }
+  .ov-link > span { display: none; }
+  #tabCharacters .skin-list { bottom: 188px; }
+  #tabCharacters .skin-info { left: 18px; bottom: 25px; max-width: 53vw; }
+  #tabCharacters .btn-equip { right: 18px; bottom: 30px; }
+  .ov-detail { display: none; }
+  .classic-wrap { padding: 84px 16px 32px; }
+  .classic-head { display: block; }
+  .classic-head h2 { font-size: 26px; letter-spacing: 3px; }
+  .classic-head p { margin-top: 10px; font-size: 11px; }
+  .classic-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .classic-visual { height: 68px; }
+  .classic-figure { transform: scale(0.8); }
+}
+
+@media (max-width: 420px) {
+  .ov-tab { padding: 0 7px; font-size: 9px; }
+  .ov-brand-copy { display: none; }
+}
